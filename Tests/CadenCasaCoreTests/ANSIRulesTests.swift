@@ -121,6 +121,10 @@ final class ANSIRulesTests: XCTestCase {
         let r = AreaCalculator.report(for: job)
         XCTAssertEqual(r.gla, 1200)
         XCTAssertEqual(r.structures[1].totals[.finishedAboveGrade], 400)
+        // Its finished line must not be labeled GLA anywhere it is shown.
+        XCTAssertEqual(ReportCategory.finishedAboveGrade.displayName(in: .guestQuarters), "Finished above grade (not in dwelling GLA)")
+        XCTAssertEqual(ReportCategory.finishedAboveGrade.displayName(in: .mainDwelling), "GLA (finished above grade)")
+        XCTAssertEqual(ReportCategory.garage.displayName(in: .detachedGarage), "Garage")
     }
 
     func testOverrideWins() {

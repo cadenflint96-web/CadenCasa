@@ -106,7 +106,11 @@ struct AreaTableView: View {
         List {
             ForEach(report.structures) { s in
                 Section("\(s.name) (\(s.kind.displayName))") {
-                    ForEach(s.categories, id: \.self) { c in
+                    // Rows are keyed by structure + category: keyed by category alone, every
+                    // structure's "Total GLA" row shares one identity and the list shows the
+                    // wrong structure's total.
+                    ForEach(s.categories.map { CategoryRowID(structure: s.id, category: $0) }, id: \.self) { row in
+                        let c = row.category
                         ForEach(s.lines.filter { $0.category == c }) { line in
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack {
@@ -119,7 +123,7 @@ struct AreaTableView: View {
                                 if let note = line.note { Text(note).font(.caption).foregroundStyle(.orange) }
                             }
                         }
-                        LabeledContent("Total \(c.displayName)", value: "\((s.totals[c] ?? 0).formatted()) sq ft").bold()
+                        LabeledContent("Total \(c.displayName(in: s.kind))", value: "\((s.totals[c] ?? 0).formatted()) sq ft").bold()
                     }
                 }
             }
@@ -137,4 +141,10 @@ struct AreaTableView: View {
         }
         .navigationTitle("Area table")
     }
+}
+
+/// Identity of one category block in the area table: unique across structures.
+private struct CategoryRowID: Hashable {
+    var structure: UUID
+    var category: ReportCategory
 }

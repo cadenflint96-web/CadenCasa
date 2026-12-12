@@ -1,4 +1,4 @@
-# Handoff (2026-12-12)
+# Handoff (2026-12-12, updated after the first Mac run)
 
 Work so far was done in a cloud session without a Mac. Moving to a local Claude Code session on Caden's Mac so the app can be built and tested in Xcode.
 
@@ -49,7 +49,10 @@ Nothing running. All work is merged to main.
 - Bundle ID `com.cadenflint.cadencasa`, document type `com.cadenflint.cadencasa.job`, iOS 17 / macOS 14 minimum, iPhone only on iOS.
 
 ## Known issues
-- **Never compiled**: `App/Shared/*`, `PDFRenderer.swift`, `SketchCanvasView.swift` (need Apple SDKs). Expect small fixes on the first Xcode build. The PDF test (`testPDFOutput`) only runs on Apple platforms and has never run.
+- **First Mac run (2026-12-12)**: builds and runs on macOS (Xcode 27.2), signed with the Personal Team. Checked by hand: open a job, level and area screens, live sketch preview, perimeter entry (parse errors, closure message, "Add closing side"), undo, save, close and reopen, area table. PDF checked from the same `PDFRenderer.pdfData` call the Export button uses: US Letter, totals correct. Fixed: job showed "Edited" on open (identical write-back from text fields); area table showed the casita's total on the main house GLA row and labeled the casita line GLA.
+- **Not yet checked by hand**: the Export PDF save sheet completing (it opens with the right default name), the Add area / Add structure menus, typing into text fields, iPhone.
+- PDF page 2 holds only the rounding/method statements and flags when the table nearly fills page 1. Section 12.
+- macOS form layout repeats some labels (e.g. "Exterior wall (in) … inches", "Width (ft) Width (ft)" in the bump-out tool): a TextField's title shows next to its LabeledContent label. Cosmetic; leave for the editor work.
 - Placeholder sketch: dimension labels can collide with area labels or neighbouring shapes (e.g. a patio against the house); "Open to below" label overlaps its outline. Leave for section 12.
 - Rotated vertical dimension text and text baselines in the SwiftUI preview are approximate.
 - Area editor: entry start point is stored per area (`entryStart`); older areas without it fall back to the bottom-left corner.
@@ -64,10 +67,9 @@ Nothing running. All work is merged to main.
 - Everything RoomPlan.
 
 ## Next steps, in order
-1. Run `swift test` on the Mac (should pass, including the PDF test).
-2. `brew install xcodegen && xcodegen`, build for My Mac, fix any compile errors in `App/` and the Apple-only sketch files.
-3. Make a test job by hand, export the PDF, and check it opens in Aivre (page size/margins).
-4. Caden reviews `docs/ANSI-VERIFY.md` against the Z765-2021 text; update rules and tests.
-5. Build and run on the iPhone (paid developer account, signing).
-6. Step 2: RoomPlan capture (save after every room, StructureBuilder merge, convert to 2D, square-up, exterior offset), with the crash-resilience test from brief §14.
-7. Section 12 sketch design once Caden supplies reference material; then step 3 editor, step 4 AI, step 5 mixed levels.
+1. ~~Run `swift test` on the Mac~~ and ~~build with XcodeGen~~: done. Homebrew is at `/opt/homebrew/bin` (Claude's shell does not load `~/.zprofile`, so call it by full path).
+2. Caden: export a PDF from the app and check it imports into Aivre (page size/margins).
+3. Caden reviews `docs/ANSI-VERIFY.md` against the Z765-2021 text; update rules and tests.
+4. Build and run on the iPhone (paid developer account, signing).
+5. Step 2: RoomPlan capture (save after every room, StructureBuilder merge, convert to 2D, square-up, exterior offset), with the crash-resilience test from brief §14.
+6. Section 12 sketch design once Caden supplies reference material; then step 3 editor, step 4 AI, step 5 mixed levels.

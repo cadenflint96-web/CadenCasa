@@ -216,7 +216,7 @@ public struct SketchLayout {
         for s in report.structures {
             rows.append(TableRow(cells: [("\(s.name) (\(s.kind.displayName))", colArea, .left)], bold: true, rule: true))
             for category in s.categories {
-                let name = (category.isGLA && s.kind != .mainDwelling) ? "Finished above grade (not in dwelling GLA)" : category.displayName
+                let name = category.displayName(in: s.kind)
                 rows.append(TableRow(cells: [(name, colArea, .left)], bold: true))
                 for line in s.lines where line.category == category {
                     var calc = line.calculation
