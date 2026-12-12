@@ -149,8 +149,7 @@ Caden wants both, plus:
   length box spans three, like TOTAL.
 
 Mockup choices still to confirm:
-- Off-axis snap points are real corners up to 2 ft off the line and less than 20° off. The order is nearest
-  first; at the same distance the straight spot comes first, then the angled corner.
+- ~~Off-axis corners as extra stops on the same arrow~~: replaced, see below.
 - The angle shown is measured from level (0–90°), whole degrees, like TOTAL's 85°.
 - In Cursor mode, an arrow jumps to the nearest corner within 45° of that direction. Tapping puts the
   cursor on a corner (or the nearest half foot). "Draw from here", enter, or just typing a length starts
@@ -158,6 +157,17 @@ Mockup choices still to confirm:
 - An open outline is never lost. If the cursor sits on one of its ends, drawing carries it on. Starting
   anywhere else leaves it open (with green end rings) until the cursor goes back to an end.
 - The dropdown sits at the top left of the drawing; the tab bar row is gone.
+
+### Closing onto an off-line dot (Caden, 2026-12-12)
+Reaching a dot that is off the line takes **a swipe toward the dot**, not another tap of the same arrow.
+His example is a box: R 10, D 10, L 9. Swipe up gives a straight 10' with "1' ←" left over. Swipe left,
+toward the start dot, bends the side onto the dot (angled, with the angle and legs shown). Enter closes the
+shape. Tapping the same arrow again only moves through straight snap points.
+
+Mockup choices still to confirm:
+- The sideways swipe reaches any corner within 2 ft of the side's end, not only the start dot.
+- Swiping the other way puts the side back to straight.
+- A swipe with no length typed now works like the arrow pad (it snaps). With a length typed, it aims the side.
 
 ## Still to get from Caden
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
