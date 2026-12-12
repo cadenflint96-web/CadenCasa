@@ -180,7 +180,7 @@ public enum AreaCalculator {
     }
 
     /// The working for one polygon: rectangles for rectilinear shapes, otherwise the side count.
-    public static func calculation(for polygon: Polygon) -> [String] {
+    public static func calculation(for polygon: Polygon2D) -> [String] {
         if let rects = polygon.rectangleDecomposition(), !rects.isEmpty {
             return rects.map { r in
                 "\(fmt(ANSIRules.roundDimension(r.width))) × \(fmt(ANSIRules.roundDimension(r.height))) = \(fmtArea(r.area))"

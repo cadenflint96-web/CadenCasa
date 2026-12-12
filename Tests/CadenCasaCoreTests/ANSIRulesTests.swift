@@ -2,7 +2,7 @@ import XCTest
 @testable import CadenCasaCore
 
 final class ANSIRulesTests: XCTestCase {
-    func area(_ label: String, _ type: AreaType, _ poly: Polygon, ceiling: CeilingInfo? = nil, access: FinishedAccess = .direct) -> Area {
+    func area(_ label: String, _ type: AreaType, _ poly: Polygon2D, ceiling: CeilingInfo? = nil, access: FinishedAccess = .direct) -> Area {
         Area(label: label, type: type, polygon: poly, ceiling: ceiling, access: access)
     }
 

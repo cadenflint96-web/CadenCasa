@@ -2,7 +2,7 @@ import Foundation
 
 /// A simple closed polygon on the floor plane, in feet. The closing edge
 /// (last vertex back to the first) is implied; do not repeat the first vertex.
-public struct Polygon: Codable, Hashable, Sendable {
+public struct Polygon2D: Codable, Hashable, Sendable {
     public var vertices: [Point2D]
 
     public init(_ vertices: [Point2D]) {
@@ -49,8 +49,8 @@ public struct Polygon: Codable, Hashable, Sendable {
     public var isCounterClockwise: Bool { signedArea > 0 }
 
     /// The same shape with counter-clockwise winding (outward normals point right of each edge).
-    public var counterClockwise: Polygon {
-        isCounterClockwise ? self : Polygon(vertices.reversed())
+    public var counterClockwise: Polygon2D {
+        isCounterClockwise ? self : Polygon2D(vertices.reversed())
     }
 
     public var boundingBox: (min: Point2D, max: Point2D) {
@@ -80,8 +80,8 @@ public struct Polygon: Codable, Hashable, Sendable {
         return Point2D(cx / (6 * a), cy / (6 * a))
     }
 
-    public func translated(by v: Vector2D) -> Polygon {
-        Polygon(vertices.map { $0 + v })
+    public func translated(by v: Vector2D) -> Polygon2D {
+        Polygon2D(vertices.map { $0 + v })
     }
 
     // MARK: Shape tests
@@ -115,7 +115,7 @@ public struct Polygon: Codable, Hashable, Sendable {
             for j in (i + 1)..<n {
                 let adjacent = j == i + 1 || (i == 0 && j == n - 1)
                 if adjacent { continue }
-                if Polygon.segmentsIntersect(e[i].start, e[i].end, e[j].start, e[j].end) { return false }
+                if Polygon2D.segmentsIntersect(e[i].start, e[i].end, e[j].start, e[j].end) { return false }
             }
         }
         return true
@@ -143,7 +143,7 @@ public struct Polygon: Codable, Hashable, Sendable {
     // MARK: Cleanup
 
     /// Removes repeated vertices and vertices that sit on a straight run between their neighbours.
-    public func removingCollinearVertices(tolerance: Double = Geometry.epsilon) -> Polygon {
+    public func removingCollinearVertices(tolerance: Double = Geometry.epsilon) -> Polygon2D {
         var pts = vertices
         var changed = true
         while changed && pts.count > 3 {
@@ -165,6 +165,6 @@ public struct Polygon: Codable, Hashable, Sendable {
                 }
             }
         }
-        return Polygon(pts)
+        return Polygon2D(pts)
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-extension Polygon {
+extension Polygon2D {
     /// Splits a simple polygon into triangles (ear clipping). Works for concave shapes.
     public func triangulated() -> [[Point2D]] {
         var pts = counterClockwise.removingCollinearVertices().vertices
@@ -15,7 +15,7 @@ extension Polygon {
                 guard (b - a).cross(c - b) > 1e-12 else { continue }   // reflex or flat corner
                 let ear = [a, b, c]
                 let blocked = pts.contains { p in
-                    p != a && p != b && p != c && Polygon.triangle(ear, containsOrTouches: p)
+                    p != a && p != b && p != c && Polygon2D.triangle(ear, containsOrTouches: p)
                 }
                 if blocked { continue }
                 triangles.append(ear)
@@ -64,14 +64,14 @@ extension Polygon {
     }
 
     /// Area (sq ft) shared by two simple polygons. Shared edges contribute nothing.
-    public func intersectionArea(with other: Polygon) -> Double {
+    public func intersectionArea(with other: Polygon2D) -> Double {
         let (aMin, aMax) = boundingBox, (bMin, bMax) = other.boundingBox
         if aMax.x <= bMin.x || bMax.x <= aMin.x || aMax.y <= bMin.y || bMax.y <= aMin.y { return 0 }
         var total = 0.0
         let ta = triangulated(), tb = other.triangulated()
         for t1 in ta {
             for t2 in tb {
-                total += Polygon(Polygon.clip(t1, byConvex: t2)).area
+                total += Polygon2D(Polygon2D.clip(t1, byConvex: t2)).area
             }
         }
         return total

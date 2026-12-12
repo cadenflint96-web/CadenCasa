@@ -149,7 +149,7 @@ public struct PerimeterWalk: Codable, Hashable, Sendable {
 
     /// The closed polygon. If the walk doesn't close within tolerance, returns nil unless
     /// `autoClose` is set, in which case a closing side is implied back to the start.
-    public func polygon(tolerance: Double = ClosureCheck.defaultTolerance, autoClose: Bool = false) -> Polygon? {
+    public func polygon(tolerance: Double = ClosureCheck.defaultTolerance, autoClose: Bool = false) -> Polygon2D? {
         guard sides.count >= 2 else { return nil }
         let check = closure(tolerance: tolerance)
         var pts = points
@@ -158,7 +158,7 @@ public struct PerimeterWalk: Codable, Hashable, Sendable {
         } else if !autoClose {
             return nil
         }
-        let poly = Polygon(pts).removingCollinearVertices()
+        let poly = Polygon2D(pts).removingCollinearVertices()
         return poly.count >= 3 ? poly : nil
     }
 
@@ -196,7 +196,7 @@ extension PerimeterWalk {
     /// every hand-entered area can be edited the same way. Starts at the bottom-left corner
     /// and runs counter-clockwise (R along the bottom first, then up).
     /// Uses `R/L/U/D`, or `U x R y` for angled sides.
-    public init(polygon: Polygon) {
+    public init(polygon: Polygon2D) {
         var pts = polygon.counterClockwise.vertices
         guard !pts.isEmpty else { self.init(); return }
         // Start at the bottom-left corner.
@@ -212,7 +212,7 @@ extension PerimeterWalk {
         self.init(start: pts[0], sides: sides)
     }
 
-    static func text(for v: Vector2D) -> String {
+    public static func text(for v: Vector2D) -> String {
         func num(_ x: Double) -> String {
             let r = (abs(x) * 1000).rounded() / 1000
             return r == r.rounded() ? String(format: "%.0f", r) : String(format: "%g", r)
