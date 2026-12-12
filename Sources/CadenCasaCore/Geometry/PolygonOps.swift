@@ -1,8 +1,8 @@
 import Foundation
 
-extension Polygon {
+extension Polygon2D {
     /// Offsets every edge outward by the same distance (feet). See `offsetOutward(edgeDistances:)`.
-    public func offsetOutward(by distance: Double) -> Polygon {
+    public func offsetOutward(by distance: Double) -> Polygon2D {
         offsetOutward(edgeDistances: Array(repeating: distance, count: count))
     }
 
@@ -11,7 +11,7 @@ extension Polygon {
     /// footprint becomes an exterior outline: each wall gets the exterior wall thickness,
     /// or its per-wall override. `edgeDistances[i]` belongs to the edge from vertex i to i+1
     /// of the polygon as given. The result is counter-clockwise.
-    public func offsetOutward(edgeDistances: [Double]) -> Polygon {
+    public func offsetOutward(edgeDistances: [Double]) -> Polygon2D {
         precondition(edgeDistances.count == count, "one distance per edge")
         guard count >= 3 else { return self }
         // Work counter-clockwise so the right-hand normal points outward.
@@ -48,7 +48,7 @@ extension Polygon {
                 out.append(l1.point + l1.dir * t)
             }
         }
-        return Polygon(out)
+        return Polygon2D(out)
     }
 
     /// An axis-aligned rectangle used to show the area calculation.

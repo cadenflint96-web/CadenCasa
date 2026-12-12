@@ -131,7 +131,7 @@ final class WalkFromPolygonTests: XCTestCase {
     }
 
     func testAngledSidesUseRiseAndRun() {
-        let t = Polygon([Point2D(0, 0), Point2D(40, 0), Point2D(40, 30)])
+        let t = Polygon2D([Point2D(0, 0), Point2D(40, 0), Point2D(40, 30)])
         XCTAssertEqual(PerimeterWalk(polygon: t).lines, ["R 40", "U 30", "D 30 L 40"])
     }
 }

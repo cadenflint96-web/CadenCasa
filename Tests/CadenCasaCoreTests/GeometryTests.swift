@@ -13,7 +13,7 @@ final class GeometryTests: XCTestCase {
     }
 
     func testWindingDoesNotChangeArea() {
-        let cw = Polygon(rect.vertices.reversed())
+        let cw = Polygon2D(rect.vertices.reversed())
         XCTAssertFalse(cw.isCounterClockwise)
         XCTAssertEqual(cw.signedArea, -1200, accuracy: 1e-9)
         XCTAssertEqual(cw.area, 1200, accuracy: 1e-9)
@@ -26,7 +26,7 @@ final class GeometryTests: XCTestCase {
     }
 
     func testTriangleArea() {
-        let t = Polygon([Point2D(0, 0), Point2D(10, 0), Point2D(0, 6)])
+        let t = Polygon2D([Point2D(0, 0), Point2D(10, 0), Point2D(0, 6)])
         XCTAssertEqual(t.area, 30, accuracy: 1e-9)
     }
 
@@ -39,7 +39,7 @@ final class GeometryTests: XCTestCase {
     }
 
     func testOffsetClockwiseInputStillGoesOutward() {
-        let cw = Polygon(rect.vertices.reversed())
+        let cw = Polygon2D(rect.vertices.reversed())
         XCTAssertEqual(cw.offsetOutward(by: 0.5).area, 1271, accuracy: 1e-9)
     }
 
@@ -58,7 +58,7 @@ final class GeometryTests: XCTestCase {
 
     func testOffsetPerEdgeOverrideOnClockwiseInput() {
         // Same rectangle given clockwise: edge 0 runs (0,0)->(0,30), the left wall.
-        let cw = Polygon([Point2D(0, 0), Point2D(0, 30), Point2D(40, 30), Point2D(40, 0)])
+        let cw = Polygon2D([Point2D(0, 0), Point2D(0, 30), Point2D(40, 30), Point2D(40, 0)])
         let out = cw.offsetOutward(edgeDistances: [1, 0, 0, 0])
         XCTAssertEqual(out.area, 1230, accuracy: 1e-9)
         XCTAssertEqual(out.boundingBox.min.x, -1, accuracy: 1e-9)
@@ -66,7 +66,7 @@ final class GeometryTests: XCTestCase {
 
     func testOffsetCollinearEdgesWithDifferentThicknessSteps() {
         // Bottom wall split in two: left half stucco 0.5, right half siding 0.25.
-        let p = Polygon([Point2D(0, 0), Point2D(20, 0), Point2D(40, 0), Point2D(40, 30), Point2D(0, 30)])
+        let p = Polygon2D([Point2D(0, 0), Point2D(20, 0), Point2D(40, 0), Point2D(40, 30), Point2D(0, 30)])
         let out = p.offsetOutward(edgeDistances: [0.5, 0.25, 0.5, 0.5, 0.5])
         // 41 × 31 minus the strip the thinner wall doesn't cover: (20 + 0.5) × 0.25.
         XCTAssertEqual(out.area, 1271 - 20.5 * 0.25, accuracy: 1e-9)
@@ -86,12 +86,12 @@ final class GeometryTests: XCTestCase {
     }
 
     func testDecompositionRejectsAngledShapes() {
-        let t = Polygon([Point2D(0, 0), Point2D(10, 0), Point2D(0, 6)])
+        let t = Polygon2D([Point2D(0, 0), Point2D(10, 0), Point2D(0, 6)])
         XCTAssertNil(t.rectangleDecomposition())
     }
 
     func testSelfIntersectionDetected() {
-        let bowtie = Polygon([Point2D(0, 0), Point2D(10, 10), Point2D(10, 0), Point2D(0, 10)])
+        let bowtie = Polygon2D([Point2D(0, 0), Point2D(10, 10), Point2D(10, 0), Point2D(0, 10)])
         XCTAssertFalse(bowtie.isSimple)
         XCTAssertTrue(rect.isSimple)
         XCTAssertTrue(lShape.isSimple)
@@ -103,7 +103,7 @@ final class GeometryTests: XCTestCase {
     }
 
     func testRemovingCollinearVertices() {
-        let p = Polygon([Point2D(0, 0), Point2D(10, 0), Point2D(20, 0), Point2D(20, 10), Point2D(20, 10), Point2D(0, 10)])
+        let p = Polygon2D([Point2D(0, 0), Point2D(10, 0), Point2D(20, 0), Point2D(20, 10), Point2D(20, 10), Point2D(0, 10)])
         XCTAssertEqual(p.removingCollinearVertices().count, 4)
     }
 
@@ -123,7 +123,7 @@ final class GeometryTests: XCTestCase {
 
     func testTriangulationCoversArea() {
         for s in [rect, lShape, QuickShapes.addBumpOut(to: lShape, edgeIndex: 5, offset: 5, width: 10, depth: 3)!] {
-            let sum = s.triangulated().reduce(0) { $0 + Polygon($1).area }
+            let sum = s.triangulated().reduce(0) { $0 + Polygon2D($1).area }
             XCTAssertEqual(sum, s.area, accuracy: 1e-6)
         }
     }

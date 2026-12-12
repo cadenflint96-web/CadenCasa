@@ -34,7 +34,7 @@ struct LevelView: View {
                 .onDelete { level.areas.remove(atOffsets: $0) }
 
                 Menu("Add area") {
-                    Button("Walk the perimeter") { add(label: "Living", polygon: Polygon([])) }
+                    Button("Walk the perimeter") { add(label: "Living", polygon: Polygon2D([])) }
                     Button("Rectangle 20 × 20") { add(label: "Living", polygon: QuickShapes.rectangle(width: 20, depth: 20)) }
                     Button("L-shape 40 × 30") {
                         add(label: "Living", polygon: QuickShapes.lShape(width: 40, depth: 30, notchWidth: 10, notchDepth: 10)!)
@@ -59,7 +59,7 @@ struct LevelView: View {
         Job(structures: [Structure(name: structureName, kind: .mainDwelling, levels: [level])])
     }
 
-    private func add(label: String, type: AreaType = .finished, polygon: Polygon) {
+    private func add(label: String, type: AreaType = .finished, polygon: Polygon2D) {
         let walk = polygon.isEmpty ? nil : PerimeterWalk(polygon: polygon)
         level.areas.append(Area(label: label, type: type, polygon: polygon, entryLines: walk?.lines, entryStart: walk?.start))
     }

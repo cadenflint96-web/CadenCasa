@@ -30,6 +30,9 @@ targets:
         SWIFT_VERSION: "6.0"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
+        # Personal Team for now (iPhone installs expire after 7 days).
+        # Swap in the paid Apple Developer team ID when the account is set up.
+        DEVELOPMENT_TEAM: 2L2XZ3YD2P
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": App/CadenCasa.entitlements
 schemes:
   CadenCasa:

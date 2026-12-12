@@ -3,8 +3,8 @@ import Foundation
 /// Common shapes for hand entry. All return counter-clockwise polygons in feet,
 /// with the lower-left corner at `origin` unless noted.
 public enum QuickShapes {
-    public static func rectangle(width: Double, depth: Double, origin: Point2D = .zero) -> Polygon {
-        Polygon([
+    public static func rectangle(width: Double, depth: Double, origin: Point2D = .zero) -> Polygon2D {
+        Polygon2D([
             origin,
             Point2D(origin.x + width, origin.y),
             Point2D(origin.x + width, origin.y + depth),
@@ -22,7 +22,7 @@ public enum QuickShapes {
         notchWidth: Double, notchDepth: Double,
         notchAt corner: Corner = .topRight,
         origin: Point2D = .zero
-    ) -> Polygon? {
+    ) -> Polygon2D? {
         guard notchWidth > 0, notchDepth > 0, notchWidth < width, notchDepth < depth else { return nil }
         let w = width, d = depth, nw = notchWidth, nd = notchDepth
         let pts: [(Double, Double)]
@@ -36,7 +36,7 @@ public enum QuickShapes {
         case .bottomLeft:
             pts = [(nw, 0), (w, 0), (w, d), (0, d), (0, nd), (nw, nd)]
         }
-        return Polygon(pts.map { Point2D(origin.x + $0.0, origin.y + $0.1) })
+        return Polygon2D(pts.map { Point2D(origin.x + $0.0, origin.y + $0.1) })
     }
 
     /// Adds a rectangular bump-out to one wall of `polygon`.
@@ -48,7 +48,7 @@ public enum QuickShapes {
     ///   - width: bump-out width along the wall.
     ///   - depth: how far it sticks out. Negative values make a recess instead.
     /// - Returns: nil if the bump-out doesn't fit on the wall.
-    public static func addBumpOut(to polygon: Polygon, edgeIndex: Int, offset: Double, width: Double, depth: Double) -> Polygon? {
+    public static func addBumpOut(to polygon: Polygon2D, edgeIndex: Int, offset: Double, width: Double, depth: Double) -> Polygon2D? {
         let poly = polygon.counterClockwise
         guard poly.count >= 3, poly.vertices.indices.contains(edgeIndex),
               width > 0, depth != 0, offset >= 0 else { return nil }
@@ -61,7 +61,7 @@ public enum QuickShapes {
         let inserted = [a, a + out * depth, b + out * depth, b]
         var pts = poly.vertices
         pts.insert(contentsOf: inserted, at: edgeIndex + 1)
-        let result = Polygon(pts).removingCollinearVertices()
+        let result = Polygon2D(pts).removingCollinearVertices()
         return result.isSimple ? result : nil
     }
 }

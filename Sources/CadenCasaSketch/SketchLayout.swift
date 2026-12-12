@@ -60,8 +60,8 @@ public struct SketchLayout {
 
     struct Panel {
         var title: String
-        var areas: [(area: Area, polygon: Polygon, isGLA: Bool)]
-        var openToBelow: [Polygon]
+        var areas: [(area: Area, polygon: Polygon2D, isGLA: Bool)]
+        var openToBelow: [Polygon2D]
         var minX: Double, minY: Double, maxX: Double, maxY: Double
         var width: Double { maxX - minX }
         var height: Double { maxY - minY }
@@ -147,14 +147,14 @@ public struct SketchLayout {
     /// An edge regardless of direction, to avoid dimensioning a shared wall twice.
     struct EdgeKey: Hashable {
         var a: [Int], b: [Int]
-        init(_ e: Polygon.Edge) {
+        init(_ e: Polygon2D.Edge) {
             let p = [Int((e.start.x * 100).rounded()), Int((e.start.y * 100).rounded())]
             let q = [Int((e.end.x * 100).rounded()), Int((e.end.y * 100).rounded())]
             (a, b) = p.lexicographicallyPrecedes(q) ? (p, q) : (q, p)
         }
     }
 
-    func areaElements(_ area: Area, polygon: Polygon, isGLA: Bool, dimensioned: inout Set<EdgeKey>, map: (Point2D) -> PagePoint) -> [SketchElement] {
+    func areaElements(_ area: Area, polygon: Polygon2D, isGLA: Bool, dimensioned: inout Set<EdgeKey>, map: (Point2D) -> PagePoint) -> [SketchElement] {
         var out: [SketchElement] = []
         out.append(.path(points: polygon.vertices.map(map), closed: true,
                          lineWidth: isGLA ? style.glaLineWidth : style.otherLineWidth,

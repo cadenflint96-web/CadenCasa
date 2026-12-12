@@ -11,7 +11,7 @@ public struct Level: Codable, Hashable, Sendable, Identifiable {
     /// Exterior outline. Scanned levels get it by offsetting the interior footprint
     /// (build step 2). Manual levels are taped on the outside, so their GLA areas
     /// already are exterior polygons and this stays nil.
-    public var exteriorOutline: Polygon?
+    public var exteriorOutline: Polygon2D?
     public var areas: [Area]
     public var walls: [Wall]
     public var openings: [Opening]
@@ -26,7 +26,7 @@ public struct Level: Codable, Hashable, Sendable, Identifiable {
         source: CaptureSource = .manual,
         gradeStatus: GradeStatus = .aboveGrade,
         alignment: LevelAlignment = .identity,
-        exteriorOutline: Polygon? = nil,
+        exteriorOutline: Polygon2D? = nil,
         areas: [Area] = [],
         walls: [Wall] = [],
         openings: [Opening] = [],
@@ -67,7 +67,7 @@ public struct LevelAlignment: Codable, Hashable, Sendable {
         return Point2D(x + offset.dx, y + offset.dy)
     }
 
-    public func apply(_ polygon: Polygon) -> Polygon { Polygon(polygon.vertices.map(apply)) }
+    public func apply(_ polygon: Polygon2D) -> Polygon2D { Polygon2D(polygon.vertices.map(apply)) }
 }
 
 /// One measured area on a level: a room (scanned) or a sketch area (hand entry).
@@ -75,7 +75,7 @@ public struct Area: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
     public var label: String
     public var type: AreaType
-    public var polygon: Polygon
+    public var polygon: Polygon2D
     public var basis: MeasurementBasis
     public var ceiling: CeilingInfo?
     /// How a finished area is reached from the rest of the dwelling. Drives the
@@ -98,7 +98,7 @@ public struct Area: Codable, Hashable, Sendable, Identifiable {
         id: UUID = UUID(),
         label: String,
         type: AreaType,
-        polygon: Polygon,
+        polygon: Polygon2D,
         basis: MeasurementBasis = .exterior,
         ceiling: CeilingInfo? = nil,
         access: FinishedAccess = .direct,
@@ -255,11 +255,11 @@ public struct Opening: Codable, Hashable, Sendable, Identifiable {
 
 public struct Stair: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
-    public var footprint: Polygon
+    public var footprint: Polygon2D
     /// True when the stair goes down from this level. Stairs count on the level they descend from.
     public var descendsFromThisLevel: Bool
 
-    public init(id: UUID = UUID(), footprint: Polygon, descendsFromThisLevel: Bool) {
+    public init(id: UUID = UUID(), footprint: Polygon2D, descendsFromThisLevel: Bool) {
         self.id = id
         self.footprint = footprint
         self.descendsFromThisLevel = descendsFromThisLevel
@@ -269,9 +269,9 @@ public struct Stair: Codable, Hashable, Sendable, Identifiable {
 public struct OpenToBelow: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
     public var label: String
-    public var polygon: Polygon
+    public var polygon: Polygon2D
 
-    public init(id: UUID = UUID(), label: String = "Open to below", polygon: Polygon) {
+    public init(id: UUID = UUID(), label: String = "Open to below", polygon: Polygon2D) {
         self.id = id
         self.label = label
         self.polygon = polygon
