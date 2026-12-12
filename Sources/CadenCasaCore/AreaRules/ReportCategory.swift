@@ -44,6 +44,13 @@ public enum ReportCategory: String, Codable, Hashable, Sendable, CaseIterable {
 
     /// Only this category is GLA.
     public var isGLA: Bool { self == .finishedAboveGrade }
+
+    /// The table heading for this category in a given structure. A detached structure's
+    /// finished above-grade area (e.g. a casita) is never part of the dwelling's GLA, so it
+    /// must not be labeled GLA.
+    public func displayName(in kind: StructureKind) -> String {
+        (isGLA && kind != .mainDwelling) ? "Finished above grade (not in dwelling GLA)" : displayName
+    }
 }
 
 /// The deterministic ANSI rules. Every function here is pure and unit tested.
