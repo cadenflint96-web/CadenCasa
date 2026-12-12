@@ -131,6 +131,34 @@ Choices made in the mockup that Caden has not decided yet:
 - The drawing zooms itself to fit; no pinch zoom yet.
 - Not in the mockup: copy and rotate, LiDAR scan, the Mac layout, the PDF page, the Unit field, levels 5–10.
 
+### Mockup 1 feedback (2026-12-12, comment on the mockup)
+- **Every side is length → swipe (or arrow) → enter.** Swiping only shows a preview; enter confirms it.
+- **Arrow with no number jumps to the next snap point** in that direction; tap again for the next one.
+  Mockup choices still to confirm: snap points are spots lining up with corners (no wall midpoints); the
+  opposite arrow steps back; enter no longer repeats the last direction.
+
+### Mockup 1 feedback, round 2 (2026-12-12, TOTAL video of cursor and off-axis snapping)
+What the video shows TOTAL doing: in Place Cursor the arrow pad jumps the cursor from corner to corner.
+Back in Area Line, tapping down from one end of an open outline first gives a straight side (right-angle
+mark), then the next tap jumps to the outline's start, which sits 1 ft off that line. The side becomes
+angled, with the angle (85°) and both legs (12' and 1') shown. Enter closes the outline.
+
+Caden wants both, plus:
+- **A simple dropdown for the mode** (Draw / Modify / Cursor / Labels) instead of the tab bar.
+- **The keypad numbers line up and are all one size.** 1–5 sit over 6–0, enter spans two keys and the
+  length box spans three, like TOTAL.
+
+Mockup choices still to confirm:
+- Off-axis snap points are real corners up to 2 ft off the line and less than 20° off. The order is nearest
+  first; at the same distance the straight spot comes first, then the angled corner.
+- The angle shown is measured from level (0–90°), whole degrees, like TOTAL's 85°.
+- In Cursor mode, an arrow jumps to the nearest corner within 45° of that direction. Tapping puts the
+  cursor on a corner (or the nearest half foot). "Draw from here", enter, or just typing a length starts
+  drawing.
+- An open outline is never lost. If the cursor sits on one of its ends, drawing carries it on. Starting
+  anywhere else leaves it open (with green end rings) until the cursor goes back to an end.
+- The dropdown sits at the top left of the drawing; the tab bar row is gone.
+
 ## Still to get from Caden
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
 - Aivre's sub-options under Porch/Patio, Outbuilding and Misc.
