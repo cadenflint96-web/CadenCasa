@@ -164,10 +164,14 @@ His example is a box: R 10, D 10, L 9. Swipe up gives a straight 10' with "1' â†
 toward the start dot, bends the side onto the dot (angled, with the angle and legs shown). Enter closes the
 shape. Tapping the same arrow again only moves through straight snap points.
 
-Mockup choices still to confirm:
-- The sideways swipe reaches any corner within 2 ft of the side's end, not only the start dot.
+Caden confirmed (2026-12-12):
+- The sideways swipe reaches **any corner, at any distance** (not just within 2 ft), not only the start dot.
+  The nearest corner that way comes first. Swiping the same way again steps to the next corner out.
 - Swiping the other way puts the side back to straight.
-- A swipe with no length typed now works like the arrow pad (it snaps). With a length typed, it aims the side.
+- A swipe with no length typed works like the arrow pad (it snaps). With a length typed, it aims the side.
+
+Side effect to watch: a sideways swipe on a waiting side always looks for a corner first. It turns the side
+only when there is no corner that way. To re-aim a side swiped the wrong way, delete the length and start over.
 
 ## Still to get from Caden
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
