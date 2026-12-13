@@ -1,15 +1,15 @@
-# Handoff (2026-12-13, after building the sketcher)
+# Handoff (2026-12-13, after designing the LiDAR scan)
 
 ## Where we are against the build order (PROJECT_BRIEF.md §13)
 
 | Step | Status |
 |---|---|
 | 1. Core model + manual entry + area math + PDF | **Done.** The PDF page is still the plain placeholder. |
-| 2. RoomPlan capture on iPhone | Not started, not designed. Model and outward-offset geometry are ready for it. |
-| 3. Editor (phone, Mac, iCloud sync) | **The sketcher is built** for iPhone and Mac from the approved mockup. Not yet tried by Caden or on a real iPhone. Sync: see "Where jobs are kept". |
+| 2. RoomPlan capture on iPhone | **Designed in the mockup, waiting for Caden's approval** (`docs/SKETCH-DESIGN.md`, Round 8). Not built. |
+| 3. Editor (phone, Mac, iCloud sync) | **The sketcher is built** for iPhone and Mac from the approved mockup. Installed on Caden's Mac and iPhone; no feedback yet. Sync: see "Where jobs are kept". |
 | 4. AI cleanup (Claude API) | Not started. `AILabelSuggestion` placeholder exists in the model. |
 | 5. Mixed levels and QA (alignment, scan vs tape) | Not started. `LevelAlignment` exists in the model (visual only). |
-| 6. Sketch page design | The app's screens are designed (`docs/SKETCH-DESIGN.md`, Rounds 1 to 7). The PDF page waits on Caden's section 12 decisions. |
+| 6. Sketch page design | The app's screens are designed (`docs/SKETCH-DESIGN.md`, Rounds 1 to 8). The PDF page waits on Caden's section 12 decisions. |
 | 7. Bluetooth laser input | Later. |
 
 ## How the app is put together
@@ -66,6 +66,6 @@
 1. Caden tries the sketcher on their iPhone and Mac; fix what comes up.
 2. Caden exports a PDF and checks that it imports into Aivre (page size, margins).
 3. Section 12: design the PDF page. Needs finished sketch pages from TOTAL, Aivre or TrueTracts, with address and client blacked out.
-4. Caden checks `docs/ANSI-VERIFY.md` against the Z765-2021 text, first #9 (rounding) and #12 (garage wall).
-5. Design, then build the LiDAR scan (save after every room, StructureBuilder merge, convert to 2D, square-up, exterior offset), with the crash test from brief §14.
+4. Caden checks `docs/ANSI-VERIFY.md` against the Z765-2021 text, first #9 (rounding), #12 (garage wall) and #13 (wall shared with a neighbor).
+5. Once Caden approves Round 8: build the LiDAR scan (save after every room, StructureBuilder merge, convert to 2D, square-up, exterior offset per wall), with the crash test from brief §14. Every rule in Round 8 gets a unit test; its example numbers are a start. It can only be tried on a real iPhone Pro, not in the simulator.
 6. Step 4 AI, step 5 mixed levels.

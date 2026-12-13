@@ -375,7 +375,7 @@ Checks: the phone's 185 cases pass on both. The same 4 fail on the Mac page only
 expects "enter". Drawn by keyboard and mouse in a browser, not on a real Mac app. In a browser ⌘N belongs to the browser;
 the real app can use it for New Job.
 
-Not designed yet: the PDF page and the LiDAR scan.
+Not designed yet: the PDF page. (The LiDAR scan is Round 8.)
 
 ### Round 7: the real app (2026-12-13)
 
@@ -391,7 +391,77 @@ try it.** What differs from the mockup or was not in it:
 - In a narrow Mac window the levels become a menu and the tool buttons lose their letters.
 - The iPhone's date opens as a panel from the bottom.
 
+### Round 8: the LiDAR scan (2026-12-13, mockup 6)
+
+Caden: "Let's design the LiDAR scan next." Clickable in the mockup (https://claude.ai/artifact/PCziSggmMoSc2gKWGGnqCD).
+**Not built in the app. Waiting for Caden to try it and approve.** Caden decided two things; everything else below is a proposal.
+
+**Decided by Caden**
+- A wall shared with a neighbor is measured **to the middle**: half its thickness is added (ANSI-VERIFY #13).
+- **No reminder to tape a wall.** A taped length can still be typed on any scanned wall, whenever Caden likes.
+
+**Proposed: scanning (iPhone only)**
+1. *Start:* Scan on the job page, or "Scan a level" in the sketch's level menu. Export PDF is hidden while nothing is drawn.
+2. *Setup:* level (an empty one, or the next one up), kind of home, outside wall thickness. Nothing is picked for the
+   thickness until Caden picks it; then the job remembers both.
+   - Detached: every outside wall gets its full thickness.
+   - Townhome: the same, and shared walls get half.
+   - Condo unit: inside measurements, no wall added (ANSI-VERIFY #14).
+3. *Camera:* one room at a time, a hint at the top, a small model of the room and the saved rooms at the bottom,
+   one button: Finish room.
+4. *Room card:* size, sq ft inside, ceiling, and a name suggested from what the scanner saw (bed, toilet and tub, stove,
+   sofa). This is Apple's on-device recognition, no internet and no Claude. When nothing says what it is, nothing is
+   picked. Next room confirms it. "Garage" makes the room its own area, stopping at the garage side of the wall it
+   shares with the house (same rule as ANSI-VERIFY #12).
+5. *Pause:* for a call or a break. Rooms are saved one by one. To go on, point the phone at the last room. "Finish it
+   later" leaves an amber note on the job; an unfinished scan is in no total.
+6. *Check the level:* a plan of all rooms with the outline around them.
+   - Two rooms up to 1 ft apart have an inside wall between them, and it counts.
+   - A space with rooms all around it, or a pocket up to about 5 ft wide at the edge, is a **space nobody scanned**. The
+     app never decides what it is: Scan it now / Stairs down (counted here) / Closet or wall (counted) / Open to below
+     (left out, its own Open to Below area) / Outside (only at the edge, left out).
+   - A room with a ceiling under 7 ft asks: Nonstandard (its own area) or Count it as finished (a beam or a duct).
+   - Townhome: tap the walls shared with a neighbor.
+   - Put in sketch waits until these are answered.
+7. *Into the sketch:* one area in the sketcher like any drawn one. "What is this area?" opens filled in, to be confirmed.
+   Sides land on 0.1 ft so they add up. Room names go in the middle of their rooms. Doors, windows and inside walls are
+   not drawn. The level lands on the corner of the level below and can be dragged; that is only for looks. If the level
+   already has a sketch, the scan goes next to it and nothing is replaced.
+
+**Proposed: afterwards (iPhone and Mac)**
+- A scanned area says "Scanned, 5.5″ walls" with Change (kind of home, thickness). Changing it gives exactly what a fresh
+  scan with those walls would.
+- A scanned wall has Full / Half / None for what was added to it.
+- A taped length on a scanned wall first shows the difference ("Tape 35.8' · Scan 36'"), then Keep scan or Use tape.
+  With Use tape the outline stays closed: the wall at the end of this one moves. (On a drawn area a new length still opens
+  the outline, as before.) The card keeps saying what the scan said.
+- The Mac cannot scan. It shows an unfinished scan as "Finish it on the iPhone".
+- The job list is sorted by inspection date in the mockup. The real app puts the job changed last first; keep that.
+
+**How a number is made** (worked out by rules, never by AI): inside faces from the scanner → rooms joined, inside walls
+filled → each outside wall moved out by its full thickness, half or nothing → corners rounded to 0.1 ft once. Example from
+the mockup, 21.52' × 35.08' inside, 5.5″ walls: detached 22.4 × 36.0 = 806.4; townhome with both long sides shared
+22.0 × 36.0 = 792.0; condo unit 21.5 × 35.1 = 754.7.
+
+**Scanner facts that shape the real build**
+- Apple frames RoomPlan around one room of about 30 × 30 ft, about 5 minutes a scan and about 2,000 sq ft merged. Reports
+  put the merge limit near 11 rooms in one go. So: save after every room, count rooms, suggest a new part of the house
+  before the limit, split a great room over 30 ft.
+- After an interruption the phone has to see the last scanned room again before it can go on.
+- Studies put wall positions within a few centimeters, up to about 10 cm, and worse with mirrors, glass and clutter. That
+  is why the tape comparison exists.
+- It gives wall heights, so a low flat ceiling can be flagged. A sloped ceiling can't be told reliably: that stays a
+  question for Caden.
+- Scanned walls come slightly crooked. Square them up, and straighten jogs under about 3″.
+- Rooms are only rectangles in the mockup. Angled walls need the same rules on real shapes.
+- For the PDF: say which areas were scanned and which were taped (brief, source note).
+
+**Checked:** 101 scan cases with hand-worked answers on top of the 185 drawing cases, all pass on the iPhone page, and the
+screens were clicked through in a browser on both pages. The camera is a drawing and the house is made up, so nothing here
+says how well a real scan works.
+
 ## Still to get from Caden
+- Round 8: what to change or approve about the scan, and the real outside wall thicknesses used in the field.
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
 - ~~Aivre's sub-options under Porch/Patio, Outbuilding and Misc.~~ Got them: `AIVRE-SKETCHER.md`, "Types".
-- ANSI Z765-2021 text for rounding (#9) and the garage common wall (#12).
+- ANSI Z765-2021 text for rounding (#9), the garage common wall (#12) and the wall shared with a neighbor (#13).
