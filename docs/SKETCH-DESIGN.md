@@ -327,7 +327,7 @@ Not part of this round: the PDF page, the LiDAR scan, the Mac layout (Round 6).
 ### Round 6: the Mac window (2026-12-12)
 
 Caden picked "Mac layout" as the next thing to design. Published as mockup 5: same link, a second screen called
-"CadenCasa (Mac)" beside the iPhone one. **Waiting for Caden's reaction.** Same drawing rules and the same math as the
+"CadenCasa (Mac)" beside the iPhone one. **Approved by Caden as designed (2026-12-12: "Yes, keep it").** Same drawing rules and the same math as the
 phone; only the layout, the keyboard and the mouse are different.
 
 Layout, modelled on Order Desk's Map page. One window, no separate pages:
@@ -360,12 +360,13 @@ Mouse:
   works as an arrow; on the Mac it never draws.
 - Clicks on the sketch do nothing while "What is this area?" is open. Picking another tool leaves the area with no type.
 
-Mac choices Caden has not confirmed:
+Mac choices approved with it (each was named to Caden first):
 - One window instead of jobs, job page and sketch.
 - Space for Close, two arrows together for 45°, number keys in the question.
-- Clicking a wall switches to Modify by itself.
+- Clicking a wall switches to Modify by itself when no wall is started.
+- Dragging empty space moves the view and never draws.
 
-New on both the phone and the Mac, also not confirmed:
+New on both the phone and the Mac (Caden was told in the same message and did not object; not asked about on its own):
 - **An outline left open gets an amber note** ("An outline on Level 1 isn't closed. It is not in any total until it
   closes.") and counts in "1 to check". Before this it dropped out of the living area without a word. It is not shown for
   the outline being drawn right now.
