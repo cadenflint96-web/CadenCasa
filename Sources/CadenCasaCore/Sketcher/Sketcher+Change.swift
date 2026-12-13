@@ -200,6 +200,12 @@ extension Sketcher {
     /// The areas that move when the picked one does.
     public var movingAreas: [Int] { selectedArea.map { doc.group(of: $0, alone: alone) } ?? [] }
 
+    /// How many more come along when it does not move alone.
+    public var touchingCount: Int {
+        guard mode == .modify, let id = selectedArea else { return 0 }
+        return doc.group(of: id, alone: false).count - doc.group(of: id, alone: true).count
+    }
+
     mutating func moveSelection(_ degrees: Double) {
         if selectedSide == nil, selectedArea == nil { return flash("Tap a wall or an area first") }
         guard let n = typedNumber, n > 0 else { return flash("Type how far first, then the arrow") }

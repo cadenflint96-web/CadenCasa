@@ -98,6 +98,41 @@ final class SampleOutputTests: XCTestCase {
     }
 }
 
+/// The same plain page, for a job drawn in the sketcher.
+final class SketchedPageTests: XCTestCase {
+    func testPage() throws {
+        let job = Job(address: "1234 E Sample Rd, Mesa AZ", sketch: .sample), pages = SketchLayout().pages(for: job), texts = pages.flatMap(\.texts)
+        // The sample house: 40 x 50 = 2000, less 8 x 10 at the top right and 10 x 8 at the bottom, less the 20 x 20 garage, plus the bay 16 = 1456
+        XCTAssertTrue(texts.contains("GLA 1,456 sq ft (ANSI Z765-2021)"), "\(texts)")
+        XCTAssertTrue(texts.contains("Garage") && texts.contains("400.0") && texts.contains("20.0 × 20.0 = 400.0"))
+        XCTAssertTrue(texts.contains("Bedroom 3") && texts.contains("Rooms: 3 bedrooms · 2.0 baths."))
+        XCTAssertFalse(texts.contains("Flags"))
+        if let dir = ProcessInfo.processInfo.environment["SKETCH_SAMPLE_DIR"] {
+            try PDFRenderer.pdfData(for: job).write(to: URL(fileURLWithPath: dir).appendingPathComponent("sketched.pdf"))
+        }
+    }
+
+    func testWhatLiesInsideIsSubtractedInTheOpen() {
+        let b = SketchBench()
+        b.house(40, 30)
+        var doc = b.doc
+        doc.areas.append(SketchArea(id: 900, layer: "L1", points: [SketchPoint(5, 5), SketchPoint(15, 5), SketchPoint(15, 13), SketchPoint(5, 13)], scope: .misc, kind: SketchKind.openToBelow, name: "Open to Below"))
+        let house = doc.areas[0].points.map { [$0.x, $0.y] }
+        XCTAssertEqual(Set(house), [[0, 0], [40, 0], [40, 30], [0, 30]])
+        let texts = SketchLayout().pages(for: Job(sketch: doc)).flatMap(\.texts)
+        XCTAssertTrue(texts.contains("40.0 × 30.0 = 1,200.0") && texts.contains("less 80.0 drawn inside it") && texts.contains("1,120.0")) // 1200 - 10 x 8
+    }
+
+    func testWarningsArePrinted() {
+        let doc = SketchDoc(areas: [SketchArea(id: 1, layer: "L1", points: [SketchPoint(0, 0), SketchPoint(10, 0), SketchPoint(10, 10), SketchPoint(0, 10)], name: SketchArea.untyped)])
+        let texts = SketchLayout().pages(for: Job(sketch: doc)).flatMap(\.texts)
+        XCTAssertTrue(texts.contains("Flags") && texts.contains { $0.hasPrefix("• One area has no type yet: 100.0 sq ft") }, "\(texts)")
+        XCTAssertTrue(texts.contains { $0.hasPrefix("GLA 0 sq ft") })
+    }
+
+    func testAnEmptySketch() { XCTAssertTrue(SketchLayout().pages(for: Job(sketch: SketchDoc()))[0].texts.contains("No areas entered yet.")) }
+}
+
 final class SharedWallTests: XCTestCase {
     func testSharedWallIsDimensionedOnce() {
         let level = Level(name: "First", areas: [

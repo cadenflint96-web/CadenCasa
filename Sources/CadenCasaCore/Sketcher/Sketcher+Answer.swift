@@ -196,6 +196,7 @@ extension Sketcher {
     public static let labelKinds = ["Bedroom", "Full Bath", "Half Bath", "Kitchen", "Living Room", "Dining Room", "Family Room", "Laundry",
                                     "Office", "Den", "Closet", "Pantry", "Entry", "Hall", "Loft", "Bonus Room"]
 
+    public var searchIsEmpty: Bool { searched.isEmpty }
     private var searched: String { search.trimmingCharacters(in: .whitespaces).lowercased() }
 
     /// The label buttons: your own first, then favourites, then the rest, narrowed by the search box.
@@ -262,6 +263,8 @@ extension Sketcher {
                 d.layerIndex = d.layers.count - 1
             }
         }
+        // an empty floor has nothing to modify, unless a copy is waiting to be put down
+        if mode == .modify, placing == nil { mode = .draw }
     }
 
     /// Open Modify with this area picked, on its own floor.

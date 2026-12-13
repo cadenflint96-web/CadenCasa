@@ -91,7 +91,7 @@ extension Sketcher {
                 case let .wall(_, of): return "Meets the \(of) wall: enter closes it."
                 case nil:
                     let near = (w.wall.degrees / 45).rounded() * 45
-                    let way = abs(w.wall.degrees - near) < 0.01 ? "\u{A0}" + (Self.arrows[near.truncatingRemainder(dividingBy: 360)] ?? "") : ""
+                    let way = abs(w.wall.degrees - near) < 0.01 ? "\u{A0}" + (Self.arrows[near.truncatingRemainder(dividingBy: 360)].map { $0 + "\u{FE0E}" } ?? "") : ""
                     return SketchFormat.length(w.wall.length) + way + ": enter draws it."
                         + (w.wall.typed ? " A number and another arrow adds a leg." : " An arrow jumps on to the next red dot.")
                 }

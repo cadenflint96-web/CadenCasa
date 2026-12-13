@@ -310,12 +310,14 @@ public struct SketchScene: Sendable {
     static func seat(_ pts: [SketchPoint], cuts: [[SketchPoint]], _ w: Double, _ h: Double, _ g: SketchScale, _ walls: [Stretch], _ taken: [Box]) -> (box: Box, cost: Double) {
         let px = pts.map(g.screen), c = g.screen(G.centroid(pts))
         let x0 = px.map(\.x).min()!, x1 = px.map(\.x).max()!, y0 = px.map(\.y).min()!, y1 = px.map(\.y).max()!
+        let over = max(0, w - (x1 - x0)) + max(0, h - (y1 - y0))
         func cost(_ x: Double, _ y: Double) -> Double {
             let r = Box(x: x, y: y, w: w, h: h), near = Box(x: x, y: y, w: w + 30, h: h + 30), f = g.feet(CGPoint(x: x, y: y))
             var k = !G.inside(f, pts) || cuts.contains { G.inside(f, $0) } ? 4000.0 : 0, hit = 0.0
             for s in walls { if r.isCrossed(by: s) { hit += 1 } else if near.isCrossed(by: s) { k += 40 } }
-            // too big to fit anywhere: then the middle is the best place, not hanging off one side
-            if hit > 0 { k = k - k.truncatingRemainder(dividingBy: 40) + 600 + hit }
+            // too big to fit anywhere: then the middle is the best place, not hanging off one side,
+            // and of two ways to write it the one that sticks out less
+            if hit > 0 { k = (k >= 4000 ? 4000 : 0) + 600 + hit + over }
             for o in taken { k += r.overlap(o) * 2 }
             return k + hypot(x - c.x, y - c.y) * 0.5
         }

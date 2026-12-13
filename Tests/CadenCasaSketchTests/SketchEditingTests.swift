@@ -31,7 +31,7 @@ final class SketchEditingTests: XCTestCase {
                        ["Living area (GLA) 468.0", "Not living area 112.0", "Cut out, not floor area 20.0"])
 
         b = SketchBench()
-        b.house(30, 20); b.s.addLayer(); b.house(30, 20); XCTAssertEqual(b.last.name, "Second Floor")
+        b.house(30, 20); b.s.pick(.modify); b.s.addLayer(); XCTAssertEqual(b.s.mode, .draw, "an empty floor has nothing to modify"); b.house(30, 20); XCTAssertEqual(b.last.name, "Second Floor")
         b.start(10, 5); b.wall(5, right); b.wall(4, up); b.wall(5, left); b.wall(4, down)
         XCTAssertEqual(b.s.question?.kind, "Open to Below", "offered upstairs, and it still asks"); XCTAssertNotEqual(b.s.question?.why, "")
         b.s.saveAnswer(); XCTAssertEqual(b.gla, "1,180.0") // 600 + 580
@@ -96,6 +96,7 @@ final class SketchEditingTests: XCTestCase {
 
         b = SketchBench(.sample)
         b.pick(area: 1); b.s.startCopy(outlineOnly: false); b.s.addLayer(); XCTAssertNotNil(b.s.placing, "still waiting upstairs")
+        XCTAssertEqual(b.s.mode, .modify, "the copy is put down with Modify")
         b.s.placeCopy(at: nil, b.s.scale())
         XCTAssertEqual(b.doc.areas.filter { $0.layer != "L1" }.map(\.name), ["Second Floor"]); near(b.report.gla, 2 * rel[1]!)
 
@@ -134,6 +135,17 @@ final class SketchEditingTests: XCTestCase {
         XCTAssertEqual(b.scene.rooms.suffix(2).map(\.text), ["Den 1", "Den 2"])
         XCTAssertEqual(b.doc.roomCounts, "1 bedroom · 0.0 baths")
         b.tap(feet: 10, 4); XCTAssertNotNil(b.s.selectedLabel); b.s.deleteLabel(); XCTAssertEqual(b.doc.labels.count, 4)
+    }
+
+    /// A 12′ × 10′ patio on the phone is narrower than its name: two lines, in the middle of it.
+    func testANameTooWideForItsArea() {
+        let b = SketchBench(.sample), g = b.s.scale()
+        let name = b.scene.names.first { $0.lines.first == "Covered" }
+        XCTAssertEqual(name?.lines, ["Covered", "Patio"])
+        let p = b.doc.areas.first { $0.name == "Covered Patio" }!.points.map(g.screen)
+        let left = p.map(\.x).min()!, right = p.map(\.x).max()!, top = p.map(\.y).min()!, bottom = p.map(\.y).max()!
+        XCTAssertEqual(name?.box.x ?? 0, (left + right) / 2, accuracy: 1)
+        XCTAssertEqual(name?.box.y ?? 0, (top + bottom) / 2, accuracy: 4)
     }
 
     // MARK: The garage becomes its own space

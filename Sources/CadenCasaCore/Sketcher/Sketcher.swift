@@ -207,6 +207,7 @@ public struct Sketcher: Sendable {
     }
 
     private mutating func restore(_ d: SketchDoc) {
+        toast = ""
         calm()
         doc = d
         sheet = nil
