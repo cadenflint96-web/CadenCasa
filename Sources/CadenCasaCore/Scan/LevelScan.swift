@@ -140,6 +140,18 @@ public struct SharedWall: Codable, Hashable, Sendable {
     }
 }
 
+/// A room that was just measured and has no label yet.
+public struct UnnamedRoom: Codable, Hashable, Sendable {
+    public var room: ScannedRoom
+    /// The saved room it takes the place of, when that one was scanned again.
+    public var replaces: UUID?
+
+    public init(room: ScannedRoom, replaces: UUID? = nil) {
+        self.room = room
+        self.replaces = replaces
+    }
+}
+
 /// The scan of one floor while it is being made. It is saved with the job after every room, and it is in no total until it
 /// is put in the sketch.
 public struct LevelScan: Codable, Hashable, Sendable, Identifiable {
@@ -151,6 +163,8 @@ public struct LevelScan: Codable, Hashable, Sendable, Identifiable {
     public var rooms: [ScannedRoom]
     public var answers: [GapAnswer]
     public var shared: [SharedWall]
+    /// Waits for its label. It is kept here so it isn't lost when the app is closed on that page.
+    public var unnamed: UnnamedRoom?
 
     public init(id: UUID = UUID(), level: Int, home: HomeKind, wall: Double, rooms: [ScannedRoom] = [], answers: [GapAnswer] = [],
                 shared: [SharedWall] = []) {

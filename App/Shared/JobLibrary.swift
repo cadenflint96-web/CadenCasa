@@ -24,17 +24,31 @@ final class JobLibrary {
     private var summaries: [UUID: Summary] = [:]
     @ObservationIgnored private var folder: JobFolder
     @ObservationIgnored private var unsaved = Set<UUID>()
+    /// Those of `unsaved` that have a copy on this device.
+    @ObservationIgnored private var rescued = Set<UUID>()
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private let device: Sketcher.Device
-    @ObservationIgnored private var toldUnreadable = Set<String>()
+    @ObservationIgnored private let own: JobFolder
+    @ObservationIgnored private let rescue: JobRescue
+    @ObservationIgnored private let defaults: UserDefaults
+    /// What was said already, so it isn't said again every time.
+    @ObservationIgnored private var toldFiles = Set<String>()
+    @ObservationIgnored private var toldUnsaved = Set<UUID>()
+    /// Counts how often the folder was read, and what was deleted here since the last time.
+    @ObservationIgnored private var round = 0
+    @ObservationIgnored private var gone = Set<URL>()
 
-    init(device: Sketcher.Device, folder: URL? = nil) {
+    init(device: Sketcher.Device, own: URL = ownFolder, rescue: URL = rescueFolder, defaults: UserDefaults = .standard) {
         self.device = device
-        let chosen = Self.chosenFolder()
-        self.folder = JobFolder(folder ?? chosen ?? Self.ownFolder)
+        self.defaults = defaults
+        self.own = JobFolder(own)
+        self.rescue = JobRescue(rescue)
+        let chosen = Self.chosenFolder(defaults)
+        folder = chosen.map { JobFolder($0, isOwn: false) } ?? JobFolder(own)
         isOwnFolder = chosen == nil
-        if chosen == nil, UserDefaults.standard.data(forKey: "jobsFolder") != nil {
-            problem = "The folder your jobs are kept in can’t be found. Pick it again to see them."
+        if isAway {
+            if defaults.object(forKey: Self.awaySince) == nil { defaults.set(Date(), forKey: Self.awaySince) }
+            problem = "The folder your jobs are kept in can’t be found right now, so they aren’t in the list. They will be when it is back. Until then new jobs are kept on this \(device == .mac ? "Mac" : "iPhone"). If you moved the folder, pick it again."
         }
     }
 
@@ -90,7 +104,12 @@ final class JobLibrary {
     }
 
     private func drew(_ doc: SketchDoc) {
-        guard let id = openID else { return }
+        guard let id = openID, let i = jobs.firstIndex(where: { $0.id == id }) else { return }
+        // looking at another floor is no reason to write the file: another device may be working on it
+        if var was = jobs[i].job.sketch, was.layerIndex != doc.layerIndex {
+            was.layerIndex = doc.layerIndex
+            if was == doc { jobs[i].job.sketch = doc; return }
+        }
         edit(id) { $0.sketch = doc }
         // the outline being drawn is not something to check yet
         if let sketch { summaries[id] = Summary(isDrawn: !doc.areas.isEmpty, gla: sketch.report.gla, toCheck: sketch.warnings.count) }
@@ -99,30 +118,51 @@ final class JobLibrary {
     /// Writes everything that has changed. Also called when the app is left.
     func save() {
         timer?.cancel()
+        var again = false
         for id in unsaved {
             guard let i = jobs.firstIndex(where: { $0.id == id }) else { unsaved.remove(id); continue }
             do {
-                let was = jobs[i].id
-                if try folder.save(&jobs[i]) == .keptBoth {
-                    // it has its own file and its own identity from now on
-                    summaries[jobs[i].id] = summaries[was]
-                    if openID == was { openID = jobs[i].id }
-                    problem = "“\(jobs[i].job.street)” was also changed on another device. Both versions are in the list now, so nothing is lost."
-                }
+                let outcome = try folder.save(&jobs[i])
                 unsaved.remove(id)
+                toldUnsaved.remove(id)
+                rescued.remove(id)
+                rescue.drop(id)
+                if outcome == .saved { continue }
+                // it has its own file and its own identity from now on
+                summaries[jobs[i].id] = summaries[id]
+                if openID == id { openID = jobs[i].id }
+                problem = outcome == .keptBoth ? "“\(jobs[i].job.street)” was also changed on another device. Both versions are in the list, so nothing is lost."
+                    : "The file of “\(jobs[i].job.street)” can’t be read right now, so this version was saved in a new one. When both are in the list, check which one you need."
+                Task { await refresh() }
             } catch {
-                problem = "“\(jobs[i].job.street)” couldn’t be saved: \(error.localizedDescription) It is still here and will be tried again."
+                again = true
+                if (try? rescue.keep(jobs[i])) != nil { rescued.insert(id) }
+                if toldUnsaved.insert(id).inserted {
+                    problem = "“\(jobs[i].job.street)” couldn’t be saved: \(error.localizedDescription) " + (rescued.contains(id) ? "A copy is kept on this \(device == .mac ? "Mac" : "iPhone")" : "It is still here") + ", and it will be tried again."
+                }
+            }
+        }
+        if again {
+            timer = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(15))
+                if !Task.isCancelled { self?.save() }
             }
         }
     }
+
+    /// False when closing the app now would lose something.
+    var isSafe: Bool { unsaved.isSubset(of: rescued) }
 
     /// To the Trash.
     func delete(_ id: UUID) {
         guard let i = jobs.firstIndex(where: { $0.id == id }) else { return }
         unsaved.remove(id)
+        rescued.remove(id)
         if openID == id { openID = nil; sketch = nil }
         do {
             try folder.trash(jobs[i])
+            rescue.drop(id)
+            if let f = jobs[i].url { gone.insert(f) }
             forget(i)
         } catch {
             problem = "“\(jobs[i].job.street)” couldn’t be deleted: \(error.localizedDescription)"
@@ -138,35 +178,65 @@ final class JobLibrary {
 
     /// Reads the folder again: at the start, and when the app comes back, because another device may have changed something.
     func refresh() async {
+        if isAway, isLoaded, let back = Self.chosenFolder(defaults) { return await carry(jobs.filter(wasMadeAway), to: back, reopen: true) }
+        followFolder()
+        if !isLoaded, round == 0 { pickUp() }
         save()
-        let folder = folder
-        let result = await Task.detached { Result { try folder.load() } .map { r in (r.jobs, r.unreadable, r.jobs.map { e in e.job.sketch.map { Self.summary($0, SketchReport($0)) } ?? Summary() }) } }.value
-        guard folder.url == self.folder.url else { return }
+        round += 1
+        gone = []
+        let folder = folder, mine = round, before = jobs
+        let result = await Task.detached {
+            Result { try folder.load() }.map { l in (l, Dictionary(l.jobs.map { e in (e.url!.lastPathComponent, e.job.sketch.map { Self.summary($0, SketchReport($0)) } ?? Summary()) }, uniquingKeysWith: { a, _ in a })) }
+        }.value
+        // a newer look at the folder is on its way
+        guard mine == round, folder.url == self.folder.url else { return }
         switch result {
         case let .failure(error): problem = "The jobs folder can’t be read: \(error.localizedDescription)"
-        case let .success((found, unreadable, sums)):
-            var changedDoc: SketchDoc?
-            var list = found, sum = Dictionary(zip(found.map(\.id), sums), uniquingKeysWith: { a, _ in a })
-            for e in jobs {
-                let at = list.firstIndex { $0.url == e.url && e.url != nil || $0.id == e.id }
-                if unsaved.contains(e.id) || at == nil && (e.url == nil || e.id == openID) {
-                    // typed while the folder was being read, or not saved yet, or deleted elsewhere while it is open here: it stays
-                    if let at { sum[list[at].id] = nil; list[at] = e } else { list.insert(e, at: 0) }
-                    sum[e.id] = summaries[e.id]
-                } else if let at, e.id == openID {
-                    if list[at].id != e.id { sum[e.id] = sum[list[at].id]; list[at].job.id = e.id }
-                    changedDoc = list[at].job.sketch ?? SketchDoc()
-                }
-            }
-            jobs = list
-            summaries = sum
+        case let .success((found, sums)):
+            let now = JobFolder.merge(found, into: jobs, before: before, unsaved: unsaved, open: openID, gone: gone)
+            jobs = now.jobs
+            summaries = Dictionary(now.jobs.map { e in
+                let read = e.url.flatMap { sums[$0.lastPathComponent] }
+                return (e.id, (now.mine.contains(e.id) ? summaries[e.id] ?? read : read) ?? Summary())
+            }, uniquingKeysWith: { a, _ in a })
             // changed on another device while it was open here: show the new one
-            if let changedDoc, let sketch, sketch.s.doc != changedDoc { sketch.run { $0.open(changedDoc) } }
-            let new = unreadable.filter { toldUnreadable.insert($0).inserted }
-            if !new.isEmpty { problem = "Can’t read \(new.joined(separator: ", ")). The file was left as it is." }
+            if let e = open, !now.mine.contains(e.id), let sketch, sketch.s.doc != e.job.sketch ?? SketchDoc() { sketch.run { $0.open(e.job.sketch ?? SketchDoc()) } }
+            tell(found)
         }
         isLoaded = true
     }
+
+    private func tell(_ found: JobFolder.Loaded) {
+        let bad = found.unreadable.filter { toldFiles.insert($0).inserted }, newer = found.newer.filter { toldFiles.insert($0).inserted }
+        var say: [String] = []
+        if !found.split.isEmpty { say.append("\(found.split.map { "“\($0)”" }.joined(separator: ", ")) was changed on two devices at the same time. Both versions are in the list, so nothing is lost.") }
+        if !bad.isEmpty { say.append("Can’t read \(bad.joined(separator: ", ")). Nothing was changed in it.") }
+        if !newer.isEmpty { say.append("\(newer.joined(separator: ", ")) was saved by a newer CadenCasa. Update the app on this \(device == .mac ? "Mac" : "iPhone") to open it.") }
+        if !say.isEmpty { problem = say.joined(separator: "\n\n") }
+    }
+
+    /// The folder was renamed or moved while the app was running.
+    private func followFolder() {
+        guard !isOwnFolder, !folder.isThere, let now = Self.chosenFolder(defaults) else { return }
+        folder = JobFolder(now, isOwn: false)
+        for i in jobs.indices { jobs[i].url = jobs[i].url.map { now.appendingPathComponent($0.lastPathComponent) } }
+    }
+
+    /// What was left behind the last time: work that could not be saved, and jobs made while the folder could not be found.
+    private func pickUp() {
+        for e in rescue.waiting(for: folder) where !jobs.contains(where: { $0.id == e.id }) {
+            jobs.append(e)
+            unsaved.insert(e.id)
+            rescued.insert(e.id)
+        }
+        guard !isOwnFolder, defaults.object(forKey: Self.awaySince) != nil else { return }
+        let made = ((try? own.load())?.jobs ?? []).filter(wasMadeAway)
+        guard (try? folder.add(made.map(\.job))) != nil else { return }
+        own.retire(made)
+        defaults.removeObject(forKey: Self.awaySince)
+    }
+
+    private func wasMadeAway(_ e: JobFolder.Entry) -> Bool { (defaults.object(forKey: Self.awaySince) as? Date).map { e.changed >= $0 } ?? false }
 
     /// A job file opened from the Finder, the Files app or a message: a copy joins the list.
     func add(_ file: URL) {
@@ -191,25 +261,66 @@ final class JobLibrary {
     var folderName: String { folder.url.lastPathComponent }
 
     /// Keeps the jobs in a folder the user picked, for example in iCloud Drive, so another device can see them.
-    /// The jobs come along as copies. The old files stay where they were.
     func move(to new: URL) async {
-        close()
+        if !isLoaded { await refresh() }
         guard new.startAccessingSecurityScopedResource() || FileManager.default.isWritableFile(atPath: new.path) else {
             problem = "That folder can’t be used."
             return
         }
+        if new.standardizedFileURL.path == folder.url.standardizedFileURL.path { return }
+        await carry(isAway ? jobs.filter(wasMadeAway) : jobs, to: new, reopen: false)
+    }
+
+    /// Takes jobs along to another folder, as they are right now. Nothing changes until every one of them has arrived. The old
+    /// files stay where they were; in the app's own folder they go into "Moved", so they can't be taken for the real ones.
+    private func carry(_ going: [JobFolder.Entry], to new: URL, reopen: Bool) async {
+        let was = reopen ? openID : nil
+        close()
+        let going = going.compactMap { e in jobs.first { $0.id == e.id } }, to = JobFolder(new, isOwn: false)
         do {
-            UserDefaults.standard.set(try new.bookmarkData(options: Self.saveOptions), forKey: "jobsFolder")
-            let to = JobFolder(new)
-            for e in jobs { if let f = e.url { _ = try to.add(copyOf: f) } }
+            let mark = try new.bookmarkData(options: Self.saveOptions)
+            var arrived = try await Task.detached { try to.add(going.map(\.job)) }.value
+            // the list could be used in the meantime
+            let open = openID ?? was
+            close()
+            var numbers: [UUID: UUID] = [:]
+            for (i, e) in going.enumerated() {
+                numbers[e.id] = arrived[i].id
+                guard let now = jobs.first(where: { $0.id == e.id }) else { try to.trash(arrived[i]); continue }
+                if now.job == e.job { continue }
+                let id = arrived[i].id
+                arrived[i].job = now.job
+                arrived[i].job.id = id
+                try to.save(&arrived[i])
+            }
+            for e in jobs where !going.contains(where: { $0.id == e.id }) && (!isAway || wasMadeAway(e)) { _ = try to.add([e.job]) }
+            defaults.set(mark, forKey: Self.folderKey)
+            defaults.removeObject(forKey: Self.awaySince)
+            if isOwnFolder { folder.retire(jobs) }
+            jobs.forEach { rescue.drop($0.id) }
+            let stayed = toldFiles.sorted()
             folder = to
             isOwnFolder = false
             jobs = []
+            summaries = [:]
+            unsaved = []
+            rescued = []
+            toldUnsaved = []
+            toldFiles = []
             await refresh()
+            if !stayed.isEmpty { problem = "Can’t read \(stayed.joined(separator: ", ")), so that stayed in the old folder." }
+            if let open { self.open(numbers[open] ?? open) }
         } catch {
-            problem = "That folder can’t be used: \(error.localizedDescription)"
+            problem = "The jobs stay where they were, because that folder can’t be used: \(error.localizedDescription)"
         }
     }
+
+    /// A folder was picked, but it can't be found right now.
+    private var isAway: Bool { isOwnFolder && defaults.data(forKey: Self.folderKey) != nil }
+
+    private static let folderKey = "jobsFolder", awaySince = "jobsFolderAwaySince"
+
+    static let rescueFolder = URL.applicationSupportDirectory.appending(path: "Unsaved Jobs", directoryHint: .isDirectory)
 
     static let ownFolder: URL = {
         #if os(macOS)
@@ -225,12 +336,16 @@ final class JobLibrary {
     private static let saveOptions: URL.BookmarkCreationOptions = [], openOptions: URL.BookmarkResolutionOptions = []
     #endif
 
-    private static func chosenFolder() -> URL? {
-        guard let data = UserDefaults.standard.data(forKey: "jobsFolder") else { return nil }
+    private static func chosenFolder(_ defaults: UserDefaults) -> URL? {
+        guard let data = defaults.data(forKey: folderKey) else { return nil }
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: data, options: openOptions, bookmarkDataIsStale: &stale) else { return nil }
-        _ = url.startAccessingSecurityScopedResource()
-        if stale, let new = try? url.bookmarkData(options: saveOptions) { UserDefaults.standard.set(new, forKey: "jobsFolder") }
+        let scoped = url.startAccessingSecurityScopedResource()
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            return nil
+        }
+        if stale, let new = try? url.bookmarkData(options: saveOptions) { defaults.set(new, forKey: folderKey) }
         return url
     }
 

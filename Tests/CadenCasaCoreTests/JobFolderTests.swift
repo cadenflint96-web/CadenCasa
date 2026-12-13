@@ -94,6 +94,178 @@ final class JobFolderTests: XCTestCase {
         XCTAssertEqual(try folder.load().jobs.count, 2) // both versions are kept
     }
 
+    // MARK: Two devices, one folder
+
+    /// The iPhone gives the file the name of the street while the Mac has the job open. It stays one job.
+    func testAFileRenamedElsewhereIsStillTheSameJob() throws {
+        var phone = JobFolder.Entry(Job())
+        try folder.save(&phone)
+        var mac = try folder.read(phone.url!)
+        phone.job.address = "12 Test Ln, Mesa"
+        try folder.save(&phone)
+        try folder.tidyName(&phone)
+        mac.job.notes = "from the Mac"
+        XCTAssertEqual(try folder.save(&mac), .keptBoth) // the iPhone changed the address, too
+        XCTAssertEqual(Set(try folder.load().jobs.map { $0.job.address + "|" + $0.job.notes }), ["12 Test Ln, Mesa|", "|from the Mac"])
+
+        // only renamed: there is nothing to keep apart
+        var a = try folder.read(phone.url!)
+        try FileManager.default.moveItem(at: phone.url!, to: folder.url.appendingPathComponent("Test house.cadencasa"))
+        a.job.notes = "more"
+        XCTAssertEqual(try folder.save(&a), .saved)
+        XCTAssertEqual(a.url?.lastPathComponent, "Test house.cadencasa")
+        XCTAssertEqual(try names().count, 2)
+    }
+
+    /// What can't be read may be newer than what is here.
+    func testAFileThatCantBeReadIsNotWrittenOver() throws {
+        var e = JobFolder.Entry(Job(address: "1 A St"))
+        try folder.save(&e)
+        let file = e.url!
+        var there = try folder.read(file)
+        there.job.notes = "from the Mac"
+        try folder.save(&there)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        e.job.notes = "from the phone"
+        XCTAssertEqual(try folder.save(&e), .keptApart)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        XCTAssertEqual(Set(try folder.load().jobs.map(\.job.notes)), ["from the Mac", "from the phone"])
+    }
+
+    /// Nothing about a job changes when it could not be written.
+    func testASaveThatFailsChangesNothing() throws {
+        var e = JobFolder.Entry(Job(address: "1 A St"))
+        try folder.save(&e)
+        var there = try folder.read(e.url!)
+        there.job.notes = "there"
+        try folder.save(&there)
+        e.job.notes = "here"
+        let was = e
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.url.path)
+        XCTAssertThrowsError(try folder.save(&e))
+        XCTAssertEqual(e, was)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.url.path)
+        XCTAssertEqual(try folder.save(&e), .keptBoth)
+    }
+
+    /// Both devices worked without internet: iCloud keeps one version as the file and puts the other one aside.
+    func testWhatICloudPutAsideBecomesAJob() throws {
+        var e = JobFolder.Entry(Job(address: "1 A St", notes: "from the Mac"))
+        try folder.save(&e)
+        var other = e.job
+        other.notes = "from the phone"
+        let data = try JobFolder.data(of: other), same = try JobFolder.data(of: e.job), done = Counter()
+        folder.asides = { f in
+            guard f.lastPathComponent == "1 A St.cadencasa", done.n == 0 else { return [] }
+            return [.init(read: { data }, done: { done.n += 1 }), .init(read: { same }, done: { done.n += 1 }), .init(read: { Data("{".utf8) }, done: { done.n += 100 })]
+        }
+        let r = try folder.load()
+        XCTAssertEqual(Set(r.jobs.map(\.job.notes)), ["from the Mac", "from the phone"])
+        XCTAssertEqual(r.split, ["1 A St"])
+        XCTAssertEqual(done.n, 2) // one is in a file of its own now, one was the same, and the broken one is not let go of
+        XCTAssertEqual(try names(), ["1 A St 2.cadencasa", "1 A St.cadencasa"])
+        XCTAssertEqual(try folder.load().jobs.count, 2)
+    }
+
+    private final class Counter: @unchecked Sendable { var n = 0 }
+
+    /// A newer app may have saved things this one would throw away.
+    func testAFileFromANewerAppIsLeftAlone() throws {
+        var e = JobFolder.Entry(Job(address: "1 A St"))
+        try folder.save(&e)
+        let text = try String(contentsOf: e.url!, encoding: .utf8)
+        XCTAssertTrue(text.contains("\"format\" : 1"))
+        let newer = text.replacingOccurrences(of: "\"format\" : 1", with: "\"format\" : 2, \"photos\" : [1]")
+        try Data(newer.utf8).write(to: e.url!)
+        let r = try folder.load()
+        XCTAssertEqual(r.newer, ["1 A St.cadencasa"])
+        XCTAssertEqual(r.unreadable, [])
+        e.job.notes = "here"
+        XCTAssertEqual(try folder.save(&e), .keptBoth)
+        XCTAssertEqual(try String(contentsOf: folder.url.appendingPathComponent("1 A St.cadencasa"), encoding: .utf8), newer)
+    }
+
+    /// A folder that was picked and is gone was moved. An empty new one would look as if every job was lost.
+    func testAPickedFolderIsNeverMadeAgain() throws {
+        let gone = JobFolder(folder.url.appendingPathComponent("Jobs"), isOwn: false)
+        var e = JobFolder.Entry(Job(address: "1 A St"))
+        XCTAssertThrowsError(try gone.load())
+        XCTAssertThrowsError(try gone.save(&e)) { XCTAssertEqual($0.localizedDescription, "The folder “Jobs” can’t be found.") }
+        XCTAssertFalse(gone.isThere)
+    }
+
+    /// iCloud can show a file that isn't on this device yet as a hidden stand-in.
+    func testAFileStillInICloudIsNotForgotten() throws {
+        try FileManager.default.createDirectory(at: folder.url, withIntermediateDirectories: true)
+        try Data().write(to: folder.url.appendingPathComponent(".1 A St.cadencasa.icloud"))
+        XCTAssertEqual(try folder.load().unreadable, ["1 A St.cadencasa"])
+        var e = JobFolder.Entry(Job(address: "1 A St"))
+        try folder.save(&e)
+        XCTAssertEqual(e.url?.lastPathComponent, "1 A St 2.cadencasa") // the name is taken
+    }
+
+    // MARK: Reading the folder while the work goes on
+
+    private func read(_ jobs: [JobFolder.Entry]) -> JobFolder.Loaded { var l = JobFolder.Loaded(); l.jobs = jobs; return l }
+
+    func testWhatWasSavedWhileTheFolderWasReadCounts() throws {
+        var e = JobFolder.Entry(Job(address: "1 A St"))
+        try folder.save(&e)
+        let before = [e], found = try folder.load()
+        e.job.notes = "typed while it was being read"
+        try folder.save(&e)
+        var new = JobFolder.Entry(Job(address: "2 B St"))
+        try folder.save(&new)
+        let r = JobFolder.merge(found, into: [new, e], before: before, unsaved: [], open: e.id)
+        XCTAssertEqual(Set(r.jobs.map(\.job.address)), ["1 A St", "2 B St"])
+        XCTAssertEqual(r.jobs.first { $0.id == e.id }?.job.notes, "typed while it was being read")
+        // and renamed, and deleted
+        var renamed = e
+        renamed.job.address = "9 Z St"
+        try folder.save(&renamed); try folder.tidyName(&renamed)
+        XCTAssertEqual(JobFolder.merge(found, into: [renamed], before: before, unsaved: [], open: nil).jobs, [renamed])
+        XCTAssertEqual(JobFolder.merge(found, into: [], before: before, unsaved: [], open: nil, gone: [before[0].url!]).jobs, [])
+    }
+
+    func testWhatAnotherDeviceChangedIsShown() throws {
+        var e = JobFolder.Entry(Job(address: "1 A St"))
+        try folder.save(&e)
+        var there = try folder.read(e.url!)
+        there.job.notes = "from the Mac"
+        try folder.save(&there)
+        var r = JobFolder.merge(try folder.load(), into: [e], before: [e], unsaved: [], open: e.id)
+        XCTAssertEqual(r.jobs.map(\.job.notes), ["from the Mac"])
+        XCTAssertEqual(r.mine, [])
+        // but not over something that still has to be saved here
+        var typed = e
+        typed.job.notes = "typed"
+        r = JobFolder.merge(try folder.load(), into: [typed], before: [typed], unsaved: [e.id], open: nil)
+        XCTAssertEqual(r.jobs.map(\.job.notes), ["typed"])
+        XCTAssertEqual(r.mine, [e.id])
+    }
+
+    /// The old version of a job comes back under its old name, and is newer on the disk. The open job stays what it is.
+    func testAnotherFileWithTheSameJobDoesNotTakeItsPlace() throws {
+        var e = JobFolder.Entry(Job(address: "12 Test Ln", notes: "the real one"))
+        try folder.save(&e)
+        var old = e
+        old.job.notes = "an old one"
+        try JobFolder.data(of: old.job).write(to: folder.url.appendingPathComponent("New job.cadencasa"))
+        let r = JobFolder.merge(try folder.load(), into: [e], before: [e], unsaved: [], open: e.id)
+        XCTAssertEqual(r.jobs.first { $0.id == e.id }?.job.notes, "the real one")
+        XCTAssertEqual(Set(r.jobs.map(\.id)).count, 2)
+    }
+
+    func testDeletedElsewhereAndUnreadableAreNotTheSame() throws {
+        var e = JobFolder.Entry(Job(address: "1 A St"))
+        try folder.save(&e)
+        var l = JobFolder.Loaded()
+        XCTAssertEqual(JobFolder.merge(l, into: [e], before: [e], unsaved: [], open: nil).jobs, [])
+        XCTAssertEqual(JobFolder.merge(l, into: [e], before: [e], unsaved: [], open: e.id).jobs, [e])
+        l.unreadable = ["1 A St.cadencasa"]
+        XCTAssertEqual(JobFolder.merge(l, into: [e], before: [e], unsaved: [], open: nil).jobs, [e])
+    }
+
     // MARK: Jobs from the first version
 
     private func box(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> Polygon2D {

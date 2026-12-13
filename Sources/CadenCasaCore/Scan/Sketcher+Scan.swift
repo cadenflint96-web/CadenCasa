@@ -101,13 +101,18 @@ extension Sketcher {
 
     public mutating func dropScan() { setScan(nil, home: doc.home, wall: doc.wall) }
 
-    public mutating func addRoom(_ r: ScannedRoom) { changeScan { $0.rooms.append(r) } }
+    /// Just measured, and not named yet.
+    public mutating func holdRoom(_ r: ScannedRoom, replacing: UUID? = nil) { changeScan { $0.unnamed = UnnamedRoom(room: r, replaces: replacing) } }
+    public mutating func forgetHeldRoom() { changeScan { $0.unnamed = nil } }
+
+    public mutating func addRoom(_ r: ScannedRoom) { changeScan { $0.rooms.append(r); $0.unnamed = nil } }
     /// Scanned again: the new measurements, in the same place of the list.
     public mutating func replaceRoom(_ id: UUID, with r: ScannedRoom) {
         changeScan { s in
-            guard let i = s.rooms.firstIndex(where: { $0.id == id }) else { return s.rooms.append(r) }
+            guard let i = s.rooms.firstIndex(where: { $0.id == id }) else { s.rooms.append(r); s.unnamed = nil; return }
             s.rooms[i] = r
             s.rooms[i].id = id
+            s.unnamed = nil
         }
     }
     public mutating func nameRoom(_ id: UUID, _ kind: String) { changeScan { s in if let i = s.rooms.firstIndex(where: { $0.id == id }) { s.rooms[i].kind = kind } } }

@@ -396,6 +396,26 @@ final class ScanSketchTests: XCTestCase {
         XCTAssertFalse(Job(sketch: upstairs().doc).isBlank)
     }
 
+    /// The app is closed on the page that asks for the label: the room is still there, and in no total.
+    func testARoomWithoutALabelYetIsInTheFile() throws {
+        let b = SketchBench()
+        b.scan(1, .detached, rooms: 1)
+        let rooms = SampleHouse.rooms(level: 1)
+        b.s.holdRoom(rooms[1])
+        let back = try JobFolder.job(from: JobFolder.data(of: Job(sketch: b.doc))).sketch!
+        XCTAssertEqual(back.scan?.unnamed, UnnamedRoom(room: rooms[1]))
+        XCTAssertEqual(back.scan?.roomCount, "1 room")
+        b.s.addRoom(rooms[1])
+        XCTAssertNil(b.doc.scan?.unnamed)
+        XCTAssertEqual(b.doc.scan?.rooms.count, 2)
+        // scanned again: it takes the place of the old one
+        let first = b.doc.scan!.rooms[0].id
+        b.s.holdRoom(rooms[2], replacing: first)
+        b.s.replaceRoom(first, with: rooms[2])
+        XCTAssertNil(b.doc.scan?.unnamed)
+        XCTAssertEqual(b.doc.scan?.rooms.map(\.squareFeet), [rooms[2].squareFeet, rooms[1].squareFeet])
+    }
+
     func testUndoBringsTheScanBack() {
         let b = SketchBench().scan(1, .condo).say("Closet or wall").place()
         b.s.undo(); b.s.undo()

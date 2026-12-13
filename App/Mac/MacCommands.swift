@@ -56,6 +56,17 @@ final class MacDelegate: NSObject, NSApplicationDelegate {
     var library: JobLibrary?
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        library?.save()
+        if library?.isSafe != false { return .terminateNow }
+        let a = NSAlert()
+        a.alertStyle = .critical
+        a.messageText = "Your last changes couldn’t be saved"
+        a.informativeText = "They are lost if you quit now. Check if the disk is full, then try again."
+        a.addButton(withTitle: "Don’t Quit")
+        a.addButton(withTitle: "Quit Anyway")
+        return a.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
+    }
     func applicationWillTerminate(_ notification: Notification) { library?.close() }
 }
 #endif
