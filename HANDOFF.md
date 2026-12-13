@@ -1,15 +1,15 @@
-# Handoff (2026-12-13, after building the LiDAR scan)
+# Handoff (2026-12-13, after adding the net to the LiDAR scan)
 
 ## Where we are against the build order (PROJECT_BRIEF.md §13)
 
 | Step | Status |
 |---|---|
 | 1. Core model + manual entry + area math + PDF | **Done.** The PDF page is still the plain placeholder. |
-| 2. RoomPlan capture on iPhone | **Built** from the approved design (`docs/SKETCH-DESIGN.md`, Round 8). Only tried with a made-up house in the simulator, **never on a real iPhone**. |
+| 2. RoomPlan capture on iPhone | **Built** from the approved design (`docs/SKETCH-DESIGN.md`, Round 8). Caden tried it on their iPhone on 2026-12-13: "worked great". The green net on the camera picture (Round 9) came after that and is **not yet tried on a real iPhone**. |
 | 3. Editor (phone, Mac, iCloud sync) | **The sketcher is built** for iPhone and Mac from the approved mockup. Installed on Caden's Mac and iPhone; no feedback yet. Sync: see "Where jobs are kept". |
 | 4. AI cleanup (Claude API) | Not started. `AILabelSuggestion` placeholder exists in the model. |
 | 5. Mixed levels and QA (alignment, scan vs tape) | Scanned and drawn levels mix in one job, and a taped length is compared with the scan. Alignment is by dragging. |
-| 6. Sketch page design | The app's screens are designed (`docs/SKETCH-DESIGN.md`, Rounds 1 to 8). The PDF page waits on Caden's section 12 decisions. |
+| 6. Sketch page design | The app's screens are designed (`docs/SKETCH-DESIGN.md`, Rounds 1 to 9). The PDF page waits on Caden's section 12 decisions. |
 | 7. Bluetooth laser input | Later. |
 
 ## How the app is put together
@@ -17,7 +17,7 @@
 - **Screen picture** (`Sources/CadenCasaSketch`): `SketchScene` places walls, numbers and names; `SketchSheet` and `SketchPicture` draw them; `Sketcher+Touch` turns a touch or click into a step.
 - **PDF page** (`SketchLayout`, `PDFRenderer`): placeholder. `SketchLayout+Sketch` feeds it from the sketcher, with an untyped area or an unclosed outline listed under Flags.
 - **Scan rules** (`Sources/CadenCasaCore/Scan`): `RoomPieces` turns the scanner's walls into room outlines, `ScanShape` joins rooms and adds the outside walls, `ScanCheck` is what the check page asks, `Sketcher+Scan` puts the result in the sketch. No camera in it, all tested.
-- **Scan screens** (`App/iPhone/Scan`): `RoomCamera` is the interface; `LidarCamera` is RoomPlan (one AR session, the world map saved after every room to find the place again); `PretendCamera` walks a made-up house and is used only in the simulator. `App/Shared/ScanSetupForm` is the kind of home and wall thickness, on both devices.
+- **Scan screens** (`App/iPhone/Scan`): `RoomCamera` is the interface; `ScanNet` draws the green net (ARKit's mesh) over the picture; `LidarCamera` is RoomPlan (one AR session, the world map saved after every room to find the place again); `PretendCamera` walks a made-up house and is used only in the simulator. `App/Shared/ScanSetupForm` is the kind of home and wall thickness, on both devices.
 - **Jobs** (`Sources/CadenCasaCore/Jobs/JobFolder.swift`): one JSON file per job, `.cadencasa`, named after the street.
 - **App**: `App/Shared` (jobs, saving, fields, "What is this area?"), `App/iPhone`, `App/Mac`. `App/CadenCasaApp.swift` picks the one for the device.
 - The old form screens are gone. `ManualEntry` (typed perimeter walks) is still in Core and tested, but no screen uses it.
@@ -55,8 +55,9 @@
 - The two files from the first version that were on the Mac open correctly (read only).
 
 ## Not checked
-- **A real scan.** RoomPlan does not run in the simulator. To try on Caden's iPhone first: one room against a tape, then several rooms, then closing the app in the middle and carrying on.
-- A real iPhone, and real use by Caden.
+- **The net on a real iPhone.** The simulator draws it over a made-up room. On the iPhone it needs ARKit's mesh while RoomPlan scans: Apple says settings the app starts ARKit with are honored (WWDC23, "Explore enhancements to RoomPlan"), some forum posts say otherwise. If no net shows: after each room `net.txt` in the scan's folder (Application Support/Scans) says whether the mesh was on and how much came. To keep the net, the first room now starts with the app's own ARKit settings instead of RoomPlan's, so check that room sizes still match.
+- **Scan accuracy.** Caden's first scan worked, but nothing was compared with a tape yet, and closing the app in the middle and carrying on was not tried.
+- Real use by Caden on a job.
 - Finishing a PDF export through the Mac save window, and importing a PDF into Aivre.
 - Placing a copied area on the iPhone; right-click delete on the Mac.
 
@@ -72,5 +73,5 @@
 2. Caden exports a PDF and checks that it imports into Aivre (page size, margins).
 3. Section 12: design the PDF page. Needs finished sketch pages from TOTAL, Aivre or TrueTracts, with address and client blacked out.
 4. Caden checks `docs/ANSI-VERIFY.md` against the Z765-2021 text, first #9 (rounding), #12 (garage wall) and #13 (wall shared with a neighbor).
-5. Caden tries the scan on their iPhone (see Not checked), with the crash test from brief §14; fix what comes up. Ask for the real outside wall thicknesses.
+5. Caden tries the net and checks one room against a tape (see Not checked), with the crash test from brief §14; fix what comes up. Ask for the real outside wall thicknesses.
 6. Step 4 AI.
