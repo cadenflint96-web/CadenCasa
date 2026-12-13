@@ -98,7 +98,7 @@ final class ScanFlow {
 
     // MARK: The camera
 
-    private func start() {
+    private func start(afresh: Bool = false) {
         step = .live
         camera = .starting
         live = RoomPieces()
@@ -106,7 +106,7 @@ final class ScanFlow {
         advice = ""
         note = ""
         isLost = false
-        if let eye { eye.scan() } else {
+        if let eye { eye.scan(afresh: afresh) } else {
             note = "This iPhone can’t scan rooms. It needs a LiDAR scanner."
             step = .paused
         }
@@ -209,7 +209,7 @@ final class ScanFlow {
     func doneWithLevel() { if keepRoom() { step = .check } }
 
     /// A room that was just scanned is measured once more. A saved one stays until the new one is done.
-    func scanAgain() { start() }
+    func scanAgain() { start(afresh: true) }
 
     func removeRoom() {
         guard let saved else { return }

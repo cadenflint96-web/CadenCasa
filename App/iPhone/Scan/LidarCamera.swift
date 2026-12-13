@@ -3,17 +3,21 @@ import ARKit
 import AVFoundation
 import CadenCasaCore
 import RoomPlan
+import SceneKit
 import UIKit
 
-/// Apple's room scanner (RoomPlan) finds and measures the walls. The net on the picture comes from ARKit underneath, which
-/// both of them share. All rooms of a scan share one AR session, so they come out in their right places.
+/// Apple's room scanner (RoomPlan) finds and measures the walls. The picture, and the LiDAR depth the net is woven from, come
+/// from ARKit underneath, which both share. All rooms of a scan share one AR session, so they come out in their right places.
+///
+/// ARKit could make a net itself, but the room scanner turns that off when it starts (seen on Caden's iPhone, iOS 27.3).
 final class LidarCamera: RoomCamera {
     static var isSupported: Bool { RoomCaptureSession.isSupported }
 
-    let view = UIView(frame: CGRect(x: 0, y: 0, width: 430, height: 932))
+    var view: UIView { picture }
     var onEvent: ((CameraEvent) -> Void)?
 
-    private let ar = ARSession(), capture: RoomCaptureView, ears = Ears(), memory: ScanMemory
+    private let ar = ARSession(), capture: RoomCaptureSession, ears = Ears(), memory: ScanMemory
+    private let picture = ARSCNView(frame: CGRect(x: 0, y: 0, width: 430, height: 932)), net = ScanNet()
     private var hasRooms: Bool
     /// The camera ran without a break since it last knew its place.
     private var knowsPlace = false
@@ -21,27 +25,23 @@ final class LidarCamera: RoomCamera {
     private var doing = Doing.nothing
     private var watch: Task<Void, Never>?
     private var away: (any NSObjectProtocol)?
-    private var net: ScanNet?
-    /// What each piece of the net was made of, and when.
-    private var woven: [UUID: (from: any MTLBuffer, at: TimeInterval)] = [:]
-    private var seenFrame = 0.0, wovenFrame = 0.0
+    private var eyes: Task<Void, Never>?
+    /// For the note in the scan's folder: pictures looked at, and how many came without depth.
+    private var seen = 0, blind = 0
 
     init(scan: UUID, hasRooms: Bool) {
         memory = ScanMemory(scan)
         self.hasRooms = hasRooms
-        capture = RoomCaptureView(frame: view.bounds, arSession: ar)
-        // the small model is ours: it shows the saved rooms, too
-        capture.isModelEnabled = false
+        capture = RoomCaptureSession(arSession: ar)
         capture.delegate = ears
-        capture.captureSession.delegate = ears
         ears.heard = { [weak self] in self?.hear($0) }
-        let net = ScanNet { [weak self] in self?.follow() }
-        for v in [capture, net.view] {
-            v.frame = view.bounds
-            v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            view.addSubview(v)
-        }
-        self.net = net
+        picture.session = ar
+        picture.scene = SCNScene()
+        picture.automaticallyUpdatesLighting = false
+        picture.rendersCameraGrain = false
+        // smoothing would thin out the net's lines until they can't be seen
+        picture.antialiasingMode = .none
+        picture.scene.rootNode.addChildNode(net.node)
         away = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.lostSight() }
         }
@@ -49,7 +49,7 @@ final class LidarCamera: RoomCamera {
 
     // MARK: What the screens ask for
 
-    func scan() {
+    func scan(afresh: Bool) {
         guard doing == .nothing || doing == .dropping else { return }
         Task {
             // the room before has to be off the scanner's hands, or its end would be taken for the end of this one
@@ -63,6 +63,7 @@ final class LidarCamera: RoomCamera {
             guard doing == .starting else { return }
             // a call or the like can have cut the camera off between two rooms
             if case .limited(.relocalizing) = ar.currentFrame?.camera.trackingState { knowsPlace = false }
+            if afresh || !knowsPlace { net.clear() }
             if !knowsPlace, hasRooms { return await find() }
             if !knowsPlace { ar.run(settings(), options: [.resetTracking, .removeExistingAnchors]) }
             run()
@@ -72,14 +73,14 @@ final class LidarCamera: RoomCamera {
     func finish() {
         guard doing == .scanning else { return }
         doing = .finishing
-        capture.captureSession.stop(pauseARSession: false)
+        capture.stop(pauseARSession: false)
     }
 
     func drop() {
         switch doing {
         case .scanning:
             doing = .dropping
-            capture.captureSession.stop(pauseARSession: false)
+            capture.stop(pauseARSession: false)
         case .starting, .finding: doing = .nothing
         case .nothing, .finishing, .dropping: break
         }
@@ -90,44 +91,40 @@ final class LidarCamera: RoomCamera {
         watch?.cancel()
         ears.heard = nil
         onEvent = nil
-        net?.end()
+        eyes?.cancel()
         if let away { NotificationCenter.default.removeObserver(away) }
-        capture.captureSession.stop(pauseARSession: true)
+        capture.stop(pauseARSession: true)
         doing = .nothing
     }
 
-    /// The room scanner keeps to the settings the app starts ARKit with, so the net can be asked for here.
     private func settings() -> ARWorldTrackingConfiguration {
         let c = ARWorldTrackingConfiguration()
-        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) { c.sceneReconstruction = .mesh }
+        if ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth) { c.frameSemantics = .sceneDepth }
         return c
     }
 
     // MARK: The net
 
-    /// Keeps the net on the picture: with every picture the eye moves, and ten times a second the net grows.
-    private func follow() {
-        guard let net, let f = ar.currentFrame, f.timestamp != seenFrame, view.window != nil, view.bounds.width > 0 else { return }
-        seenFrame = f.timestamp
-        net.look(from: f.camera.viewMatrix(for: .portrait).inverse, through: f.camera.projectionMatrix(for: .portrait, viewportSize: view.bounds.size, zNear: 0.05, zFar: 60))
-        guard abs(f.timestamp - wovenFrame) > 0.1 else { return }
-        wovenFrame = f.timestamp
-        let all = f.anchors.compactMap { $0 as? ARMeshAnchor }
-        for id in net.ids.subtracting(all.map(\.identifier)) { net.drop(id); woven[id] = nil }
-        for a in all { net.move(a.identifier, to: a.transform) }
-        // the ones that waited longest first, and only a few at a time, so the picture never stutters
-        let due = all.filter { woven[$0.identifier]?.from !== $0.geometry.vertices.buffer }.sorted { (woven[$0.identifier]?.at ?? 0) < (woven[$1.identifier]?.at ?? 0) }
-        for a in due.prefix(6) {
-            woven[a.identifier] = (a.geometry.vertices.buffer, f.timestamp)
-            net.put(ScanNet.Patch(a))
+    /// While a room is being scanned, a look of the LiDAR goes into the net about ten times a second.
+    private func openEyes() {
+        eyes?.cancel()
+        eyes = Task { [weak self] in
+            var last = 0.0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(0.09))
+                guard let self, !Task.isCancelled else { return }
+                // where the phone isn't sure of its place, the net would end up beside the walls
+                guard self.doing == .scanning, let f = self.ar.currentFrame, f.timestamp != last, case .normal = f.camera.trackingState else { continue }
+                last = f.timestamp
+                self.seen += 1
+                if let look = DepthLook(f) { self.net.add(look) } else { self.blind += 1 }
+            }
         }
     }
 
     /// Whether the net worked, for when it can't be seen: next to the measurements, on this iPhone only.
     private func noteNet() {
-        let asked = (ar.configuration as? ARWorldTrackingConfiguration)?.sceneReconstruction.contains(.mesh) ?? false
-        let meshes = ar.currentFrame?.anchors.compactMap { $0 as? ARMeshAnchor } ?? []
-        let t = "net on: \(asked), pieces: \(meshes.count), triangles: \(meshes.map(\.geometry.faces.count).reduce(0, +)), drawn: \(net?.ids.count ?? 0), depth: \(ar.currentFrame?.sceneDepth != nil)\n"
+        let t = "pictures: \(seen), without depth: \(blind), woven: \(net.looks), pieces: \(net.count), slowest: \(net.slowest)\n"
         try? memory.write(Data(t.utf8), to: "net.txt")
     }
 
@@ -167,8 +164,10 @@ final class LidarCamera: RoomCamera {
         c.isCoachingEnabled = false
         knowsPlace = true
         doing = .scanning
-        capture.captureSession.run(configuration: c)
+        capture.run(configuration: c)
+        net.outline([])
         onEvent?(.scanning)
+        openEyes()
         let start = ProcessInfo.processInfo.systemUptime
         watch?.cancel()
         watch = Task { [weak self] in
@@ -188,7 +187,7 @@ final class LidarCamera: RoomCamera {
         let was = doing
         if was == .scanning {
             doing = .dropping
-            capture.captureSession.stop(pauseARSession: true)
+            capture.stop(pauseARSession: true)
             doing = .nothing
             onEvent?(.stopped("The camera was interrupted."))
         }
@@ -198,7 +197,10 @@ final class LidarCamera: RoomCamera {
 
     private func hear(_ e: Ears.Word) {
         switch e {
-        case let .sees(pieces): if doing == .scanning { onEvent?(.sees(pieces)) }
+        case let .sees(pieces, faces):
+            guard doing == .scanning else { break }
+            net.outline(faces)
+            onEvent?(.sees(pieces))
         case let .tip(t): if doing == .scanning { onEvent?(.tip(t)) }
         case let .ended(data, error):
             switch doing {
@@ -235,8 +237,6 @@ final class LidarCamera: RoomCamera {
     private func remember() {
         let memory = memory
         ar.getCurrentWorldMap { map, _ in
-            // the net is made anew each time, and it is big
-            map?.anchors.removeAll { $0 is ARMeshAnchor }
             guard let map, let d = try? NSKeyedArchiver.archivedData(withRootObject: map, requiringSecureCoding: true) else { return }
             try? memory.write(d, to: memory.place.lastPathComponent)
         }
@@ -260,18 +260,18 @@ private struct Kept<T>: @unchecked Sendable {
 }
 
 /// Listens to the scanner, which calls from any thread, and passes it on to the main one.
-@objc(CadenCasaEars) private final class Ears: NSObject, RoomCaptureSessionDelegate, RoomCaptureViewDelegate, @unchecked Sendable {
-    enum Word: Sendable { case sees(RoomPieces), tip(String), ended(CapturedRoomData, (any Error)?) }
+private final class Ears: RoomCaptureSessionDelegate, @unchecked Sendable {
+    enum Word: Sendable { case sees(RoomPieces, [[SIMD3<Float>]]), tip(String), ended(CapturedRoomData, (any Error)?) }
 
     @MainActor var heard: ((Word) -> Void)?
 
-    override init() { super.init() }
-    required init?(coder: NSCoder) { super.init() }
-    func encode(with coder: NSCoder) {}
+    @MainActor init() {}
 
     private func say(_ w: Word) { DispatchQueue.main.async { MainActor.assumeIsolated { self.heard?(w) } } }
 
-    func captureSession(_ session: RoomCaptureSession, didUpdate room: CapturedRoom) { say(.sees(RoomPieces(room))) }
+    func captureSession(_ session: RoomCaptureSession, didUpdate room: CapturedRoom) {
+        say(.sees(RoomPieces(room), (room.walls + room.doors + room.windows + room.openings).map(\.corners)))
+    }
     func captureSession(_ session: RoomCaptureSession, didEndWith data: CapturedRoomData, error: (any Error)?) { say(.ended(data, error)) }
 
     func captureSession(_ session: RoomCaptureSession, didProvide instruction: RoomCaptureSession.Instruction) {
@@ -286,39 +286,45 @@ private struct Kept<T>: @unchecked Sendable {
         }
         say(.tip(t))
     }
-
-    // the finished room is shown on a page of ours
-    func captureView(shouldPresent roomDataForProcessing: CapturedRoomData, error: (any Error)?) -> Bool { false }
-    func captureView(didPresent processedResult: CapturedRoom, error: (any Error)?) {}
 }
 
-private extension ScanNet.Patch {
-    init(_ a: ARMeshAnchor) {
-        let v = a.geometry.vertices, f = a.geometry.faces
-        // each point is three floats in a row, and each triangle three whole numbers
-        let ok = v.stride == 12 && f.bytesPerIndex == 4 && f.indexCountPerPrimitive == 3
-        self.init(id: a.identifier, place: a.transform,
-                  points: ok ? Data(bytes: v.buffer.contents() + v.offset, count: v.count * 12) : Data(),
-                  corners: ok ? Data(bytes: f.buffer.contents(), count: f.count * 12) : Data())
+private extension DepthLook {
+    init?(_ f: ARFrame) {
+        guard let d = f.sceneDepth ?? f.smoothedSceneDepth, let sure = d.confidenceMap, CVPixelBufferGetPixelFormatType(d.depthMap) == kCVPixelFormatType_DepthFloat32 else { return nil }
+        func rows<T>(_ b: CVPixelBuffer, _: T.Type) -> [T] {
+            CVPixelBufferLockBaseAddress(b, .readOnly)
+            defer { CVPixelBufferUnlockBaseAddress(b, .readOnly) }
+            guard let base = CVPixelBufferGetBaseAddress(b) else { return [] }
+            let w = CVPixelBufferGetWidth(b), row = CVPixelBufferGetBytesPerRow(b)
+            return (0..<CVPixelBufferGetHeight(b)).flatMap { UnsafeBufferPointer(start: (base + $0 * row).assumingMemoryBound(to: T.self), count: w) }
+        }
+        let w = CVPixelBufferGetWidth(d.depthMap), k = f.camera.intrinsics, s = Float(w) / Float(f.camera.imageResolution.width)
+        self.init(width: w, height: CVPixelBufferGetHeight(d.depthMap), meters: rows(d.depthMap, Float.self), trust: rows(sure, UInt8.self),
+                  focal: [k.columns.0.x * s, k.columns.1.y * s], middle: [(k.columns.2.x + 0.5) * s - 0.5, (k.columns.2.y + 0.5) * s - 0.5], place: f.camera.transform)
     }
+}
+
+private extension CapturedRoom.Surface {
+    /// Its corners in the room, in order.
+    var corners: [SIMD3<Float>] {
+        let w = dimensions.x / 2, h = dimensions.y / 2
+        return (polygonCorners.count >= 3 ? polygonCorners : [[-w, -h, 0], [w, -h, 0], [w, h, 0], [-w, h, 0]]).map(at)
+    }
+
+    func at(_ p: SIMD3<Float>) -> SIMD3<Float> { let q = transform * SIMD4(p, 1); return SIMD3(q.x, q.y, q.z) }
 }
 
 // MARK: From Apple's room to loose walls on a plan
 
 extension RoomPieces {
     init(_ r: CapturedRoom) {
-        func at(_ s: CapturedRoom.Surface, _ x: Float, _ y: Float, _ z: Float = 0) -> SIMD3<Float> { let p = s.transform * SIMD4(x, y, z, 1); return SIMD3(p.x, p.y, p.z) }
-        func corners(_ s: CapturedRoom.Surface) -> [SIMD3<Float>] {
-            let w = s.dimensions.x / 2, h = s.dimensions.y / 2
-            return s.polygonCorners.count >= 3 ? s.polygonCorners.map { at(s, $0.x, $0.y, $0.z) } : [at(s, -w, -h), at(s, w, -h), at(s, w, h), at(s, -w, h)]
-        }
         // a wall can start above the floor, on a ledge: its top is counted from the floor all the same
-        let ground = r.walls.flatMap(corners).map(\.y).min() ?? 0
+        let ground = r.walls.flatMap(\.corners).map(\.y).min() ?? 0
         self.init(walls: r.walls.map { s in
-            let w = s.dimensions.x / 2, tops = corners(s).map { Double($0.y - ground) * Self.feet }, high = tops.max() ?? 0
-            return Wall(a: Self.plan(at(s, -w, 0)), b: Self.plan(at(s, w, 0)), height: high, lowest: tops.filter { $0 > 4 }.min(), isCurved: s.curve != nil)
+            let w = s.dimensions.x / 2, tops = s.corners.map { Double($0.y - ground) * Self.feet }, high = tops.max() ?? 0
+            return Wall(a: Self.plan(s.at([-w, 0, 0])), b: Self.plan(s.at([w, 0, 0])), height: high, lowest: tops.filter { $0 > 4 }.min(), isCurved: s.curve != nil)
         })
-        floor = (r.floors.max { $0.dimensions.x * $0.dimensions.y < $1.dimensions.x * $1.dimensions.y }).map { corners($0).map(Self.plan) } ?? []
+        floor = (r.floors.max { $0.dimensions.x * $0.dimensions.y < $1.dimensions.x * $1.dimensions.y }).map { $0.corners.map(Self.plan) } ?? []
         saw = Set(r.objects.compactMap { o in
             switch o.category {
             case .bed: .bed

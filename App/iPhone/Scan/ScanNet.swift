@@ -1,88 +1,83 @@
 #if os(iOS)
+import CadenCasaCore
 import SceneKit
 import UIKit
 
-/// The fine green net over everything the LiDAR has reached, drawn on top of the camera picture: where there is no net,
-/// nothing was scanned yet. It is only something to look at. No measurement comes from it.
-@objc(CadenCasaNet) @MainActor final class ScanNet: NSObject {
-    /// A piece of the net, about a yard wide. The scanner sends it again whenever it knows better.
-    struct Patch {
-        var id: UUID
-        /// Where it is in the room.
-        var place: simd_float4x4
-        /// x, y, z of each point as floats, in meters.
-        var points: Data
-        /// The three points of each triangle as UInt32.
-        var corners: Data
-    }
+/// What is drawn on the camera picture: a fine green net over everything the LiDAR has reached, so a bare spot was not
+/// scanned yet, and white lines around the walls the room scanner found. It sits in the same scene as the picture, so both
+/// always move together. Only something to look at: no measurement comes from it.
+@MainActor final class ScanNet {
+    let node = SCNNode()
+    private let walls = SCNNode()
+    private var pieces: [SIMD3<Int32>: SCNNode] = [:]
+    private var weaver = Weaver(), isWeaving = false
+    /// For the note in the scan's folder.
+    private(set) var looks = 0
+    private(set) var slowest = Duration.zero
 
-    let view = SCNView(frame: .zero, options: nil)
-    private let eye = SCNNode()
-    private var patches: [UUID: SCNNode] = [:]
-    private var link: CADisplayLink?
-    private let onFrame: () -> Void
+    var count: Int { pieces.count }
 
-    /// `onFrame` runs before each picture: the time to say where the camera is.
-    init(onFrame: @escaping () -> Void) {
-        self.onFrame = onFrame
-        super.init()
-        view.scene = SCNScene()
-        view.backgroundColor = .clear
-        view.isOpaque = false
-        view.isUserInteractionEnabled = false
-        view.antialiasingMode = .none
-        eye.camera = SCNCamera()
-        view.scene?.rootNode.addChildNode(eye)
-        view.pointOfView = eye
-        let l = CADisplayLink(target: self, selector: #selector(tick))
-        l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
-        l.add(to: .main, forMode: .common)
-        link = l
-    }
+    init() { node.addChildNode(walls) }
 
-    @objc private func tick() { onFrame() }
-
-    /// Has to be called at the end: the clock holds on to the net.
-    func end() { link?.invalidate(); link = nil }
-
-    /// The net only fits the picture when it is seen with the same eye.
-    func look(from place: simd_float4x4, through lens: simd_float4x4) {
-        eye.simdTransform = place
-        eye.camera?.projectionTransform = SCNMatrix4(lens)
-    }
-
-    func put(_ p: Patch) {
-        let n = p.corners.count / 12
-        guard n > 0 else { return drop(p.id) }
-        let points = SCNGeometrySource(data: p.points, semantic: .vertex, vectorCount: p.points.count / 12, usesFloatComponents: true, componentsPerVector: 3, bytesPerComponent: 4, dataOffset: 0, dataStride: 12)
-        func shape(_ m: SCNMaterial) -> SCNGeometry {
-            let g = SCNGeometry(sources: [points], elements: [SCNGeometryElement(data: p.corners, primitiveType: .triangles, primitiveCount: n, bytesPerIndex: 4)])
-            g.materials = [m]
-            return g
+    /// Adds one look of the LiDAR. A look that comes while the last one is still being woven in is skipped.
+    func add(_ look: DepthLook) {
+        guard !isWeaving else { return }
+        isWeaving = true
+        let w = weaver
+        Task {
+            let start = ContinuousClock.now, new = await w.add(look)
+            isWeaving = false
+            guard w === weaver else { return }
+            looks += 1
+            slowest = max(slowest, ContinuousClock.now - start)
+            for p in new { put(p) }
         }
-        let node = patches[p.id] ?? {
-            let body = SCNNode(), lines = SCNNode()
+    }
+
+    func clear() {
+        weaver = Weaver()
+        for n in pieces.values { n.removeFromParentNode() }
+        pieces = [:]
+        outline([])
+    }
+
+    private func put(_ p: SurfaceNet.Piece) {
+        guard !p.corners.isEmpty else { pieces.removeValue(forKey: p.id)?.removeFromParentNode(); return }
+        let n = pieces[p.id] ?? {
+            let body = SCNNode(), lines = SCNNode(), n = SCNNode()
             body.renderingOrder = -1
             lines.opacity = 0
             lines.runAction(.fadeIn(duration: 0.25))
-            let node = SCNNode()
-            node.addChildNode(body)
-            node.addChildNode(lines)
-            view.scene?.rootNode.addChildNode(node)
-            patches[p.id] = node
-            return node
+            n.addChildNode(body)
+            n.addChildNode(lines)
+            node.addChildNode(n)
+            pieces[p.id] = n
+            return n
         }()
-        node.simdTransform = p.place
-        node.childNodes[0].geometry = shape(Self.body)
-        node.childNodes[1].geometry = shape(Self.lines)
+        n.childNodes[0].geometry = Self.shape(p.points, p.corners, Self.body)
+        n.childNodes[1].geometry = Self.shape(p.points, p.corners, Self.lines)
     }
 
-    /// The scanner corrects where things are as it goes.
-    func move(_ id: UUID, to place: simd_float4x4) { patches[id]?.simdTransform = place }
+    /// The edges of walls, doors and windows, each given by its corners in order.
+    func outline(_ faces: [[SIMD3<Float>]]) {
+        var points: [Float] = [], corners: [UInt32] = []
+        for f in faces {
+            for (a, b) in zip(f, f.dropFirst() + f.prefix(1)) where simd_distance(a, b) > 0.01 {
+                // a thin square rod, just under half an inch
+                let d = simd_normalize(b - a), u = simd_normalize(simd_cross(d, abs(d.y) < 0.9 ? [0, 1, 0] : [1, 0, 0])) * 0.005, v = simd_cross(d, u), first = UInt32(points.count / 3)
+                for p in [a, b] { for c in [p + u + v, p - u + v, p - u - v, p + u - v] { points += [c.x, c.y, c.z] } }
+                for i in 0..<UInt32(4) { let j = (i + 1) % 4; corners += [first + i, first + j, first + i + 4, first + j, first + j + 4, first + i + 4] }
+            }
+        }
+        walls.geometry = corners.isEmpty ? nil : Self.shape(points, corners, Self.rods)
+    }
 
-    func drop(_ id: UUID) { patches.removeValue(forKey: id)?.removeFromParentNode() }
-
-    var ids: Set<UUID> { Set(patches.keys) }
+    private static func shape(_ points: [Float], _ corners: [UInt32], _ m: SCNMaterial) -> SCNGeometry {
+        let s = SCNGeometrySource(data: points.withUnsafeBytes { Data($0) }, semantic: .vertex, vectorCount: points.count / 3, usesFloatComponents: true, componentsPerVector: 3, bytesPerComponent: 4, dataOffset: 0, dataStride: 12)
+        let g = SCNGeometry(sources: [s], elements: [SCNGeometryElement(data: corners.withUnsafeBytes { Data($0) }, primitiveType: .triangles, primitiveCount: corners.count / 3, bytesPerIndex: 4)])
+        g.materials = [m]
+        return g
+    }
 
     /// Can't be seen, but hides the net behind it: a sofa covers the wall at its back.
     private static let body: SCNMaterial = {
@@ -94,19 +89,37 @@ import UIKit
     }()
 
     private static let lines: SCNMaterial = {
+        let m = closer(0.985)
+        m.diffuse.contents = UIColor(red: 0.55, green: 0.88, blue: 0.79, alpha: 0.7)
+        m.fillMode = .lines
+        return m
+    }()
+
+    /// Further out than the net: a wall's true edge is a little behind its baseboard.
+    private static let rods: SCNMaterial = {
+        let m = closer(0.95)
+        m.diffuse.contents = UIColor(white: 1, alpha: 0.9)
+        return m
+    }()
+
+    /// Drawn a hair closer to the eye than it is, or it would sink into the surface it lies on here and there.
+    private static func closer(_ by: Double) -> SCNMaterial {
         let m = SCNMaterial()
         m.lightingModel = .constant
-        m.diffuse.contents = UIColor(red: 0.3, green: 0.7, blue: 0.6, alpha: 0.5)
-        m.fillMode = .lines
         m.isDoubleSided = true
         m.writesToDepthBuffer = false
-        // a hair closer to the eye than the surface it lies on, or it would sink into it here and there
         m.shaderModifiers = [.geometry: """
         float4 v = scn_node.modelViewTransform * _geometry.position;
-        v.xyz *= 0.985;
+        v.xyz *= \(by);
         _geometry.position = scn_node.inverseModelViewTransform * v;
         """]
         return m
-    }()
+    }
+}
+
+/// Weaves away from the main thread, one look at a time.
+private actor Weaver {
+    private var net = SurfaceNet()
+    func add(_ l: DepthLook) -> [SurfaceNet.Piece] { net.add(l); return net.changes() }
 }
 #endif
