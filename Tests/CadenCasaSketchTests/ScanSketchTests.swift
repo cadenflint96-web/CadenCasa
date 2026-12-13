@@ -303,7 +303,9 @@ final class ScanSketchTests: XCTestCase {
         let b = SketchBench().scan(1, .detached)
         b.s.addRoom(ScannedRoom(outline: [SketchPoint(45, 0), SketchPoint(65, 0), SketchPoint(65, 21), SketchPoint(45, 21)], ceiling: 9, kind: "Garage"))
         b.s.addRoom(ScannedRoom(outline: [SketchPoint(27.44, 0), SketchPoint(39, 0), SketchPoint(39, 14.6), SketchPoint(27.44, 14.6)], ceiling: 9, lowest: 5.2, kind: "Bonus Room"))
-        b.say("Closet or wall").say("Nonstandard").place()
+        // the corner behind the bonus room has the house, the bonus room and the garage around it
+        XCTAssertEqual(b.check.cards.map(\.title), ["A space nobody scanned", "Nothing scanned here", "Bonus Room has a ceiling from 5.2' to 9'"])
+        b.say("Closet or wall").say("Outside").say("Nonstandard").place()
         let garage = b.doc.areas.first { $0.scope == .garage }!, g = b.s.scale()
         let inside = b.scene.dimensions.filter { SketchGeometry.inside(g.feet(CGPoint(x: $0.box.x, y: $0.box.y)), garage.points) }.map(\.text)
         XCTAssertFalse(inside.contains("15.5'"), "\(inside)")

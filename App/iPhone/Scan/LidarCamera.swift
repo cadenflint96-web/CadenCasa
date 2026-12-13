@@ -119,11 +119,24 @@ final class LidarCamera: RoomCamera {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(0.09))
                 guard let self, !Task.isCancelled else { return }
+                guard self.doing == .scanning, let f = self.ar.currentFrame, f.timestamp != last else { continue }
+                self.point(f.camera)
                 // where the phone isn't sure of its place, the net would end up beside the walls
-                guard self.doing == .scanning, let f = self.ar.currentFrame, f.timestamp != last, case .normal = f.camera.trackingState else { continue }
+                guard case .normal = f.camera.trackingState else { continue }
                 last = f.timestamp
                 self.look(at: f)
             }
+        }
+    }
+
+    /// For the small map. A dark or fast moment makes the place less sure, but it is still about right.
+    private func point(_ c: ARCamera) {
+        switch c.trackingState {
+        case .notAvailable, .limited(.initializing), .limited(.relocalizing): onEvent?(.at(nil))
+        default:
+            // the camera's own x runs from the top of the phone to its bottom, and it looks against its z
+            let t = c.transform, x = t.columns.0, z = t.columns.2, p = t.columns.3
+            onEvent?(.at(ScanPose(place: [p.x, p.y, p.z], looking: -[z.x, z.y, z.z], top: -[x.x, x.y, x.z])))
         }
     }
 

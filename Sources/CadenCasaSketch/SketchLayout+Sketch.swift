@@ -61,8 +61,12 @@ extension SketchLayout {
                 var calc = AreaCalculator.calculation(for: gross)
                 let inside = gross.area - r.squareFeet
                 if inside > 0.005 { calc.append("less \(SketchFormat.area(inside)) drawn inside it") }
-                rows.append(TableRow(cells: [("  " + r.area.name, m, .left), (r.detail, colLevel, .left), (calc.removeFirst(), colCalc, .left),
-                                             (SketchFormat.area(r.squareFeet), right, .right)], extraLines: calc.map { ($0, colCalc) }))
+                // a name or a type that is too long for its column goes on below, never into the next column
+                let name = wrap(r.area.name, width: colLevel - m - 12), detail = wrap(r.detail, width: colCalc - colLevel - 6)
+                let lines = (0..<max(1, name.count, detail.count, calc.count)).map { i in
+                    [(name, m, "  "), (detail, colLevel, ""), (calc, colCalc, "")].compactMap { i < $0.0.count ? (text: $0.2 + $0.0[i], x: $0.1) : nil }
+                }
+                rows.append(TableRow(cells: lines[0].map { ($0.text, $0.x, .left) } + [(SketchFormat.area(r.squareFeet), right, .right)], extraLines: Array(lines.dropFirst())))
             }
             rows.append(TableRow(cells: [("  Total", m, .left), (ANSIRules.roundSquareFeet(part.total).formatted(.number), right, .right)], bold: true))
         }

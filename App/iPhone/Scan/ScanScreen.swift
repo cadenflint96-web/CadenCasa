@@ -53,15 +53,12 @@ private struct LivePage: View {
 
     private var controls: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Button { flow.pause() } label: { Image(systemName: "pause.fill").type(18, .medium, .white).frame(width: 44, height: 44).background(shade(0.6), in: .circle) }
-                    .buttonStyle(Press()).accessibilityLabel("Pause the scan")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(spacing: 0) {
                 Text(flow.title).type(15, .semibold, .white).fixedSize().accessibilityAddTraits(.isHeader)
-                Text(flow.savedText).type(12, .regular, .white).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity, alignment: .trailing)
+                Text(flow.savedText).type(12, .regular, .white).monospacedDigit().lineLimit(1)
             }
             .shadow(color: .black.opacity(0.5), radius: 1, y: 1)
-            .padding(.horizontal, 12)
+            .frame(height: 44)
             .padding(.top, 8)
             HStack(spacing: 8) {
                 if flow.camera != .scanning { ProgressView().tint(.white).controlSize(.small) }
@@ -70,21 +67,70 @@ private struct LivePage: View {
             .padding(.vertical, 9).padding(.horizontal, 16)
             .background(shade(0.72), in: .rect(cornerRadius: 20))
             .frame(maxWidth: 340)
-            .padding(.top, 20)
+            .padding(.top, 12)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.updatesFrequently)
             .animation(.easeOut(duration: 0.15), value: flow.tip)
             Spacer()
-            ScanModel(saved: flow.rooms.map(\.outline), live: flow.live).frame(height: 120)
-            Button { flow.finishRoom() } label: {
-                Text("Finish room").type(17, .semibold, flow.isClosed ? .white : Look.ink).frame(maxWidth: .infinity).frame(height: 56)
-                    .background(flow.isClosed ? Look.action : .white, in: .capsule)
+            MapCard(flow: flow).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
+            HStack(spacing: 14) {
+                Button { flow.pause() } label: {
+                    Image(systemName: "pause.fill").type(22, .medium, .white).frame(width: 58, height: 58)
+                        .background(shade(0.8), in: .circle).overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1))
+                }
+                .buttonStyle(Press()).accessibilityLabel("Pause the scan")
+                Button { flow.finishRoom() } label: {
+                    Text("Finish room").type(17, .semibold, flow.isClosed ? .white : Look.ink).frame(maxWidth: .infinity).frame(height: 58)
+                        .background(flow.isClosed ? Look.action : .white, in: .capsule)
+                }
+                .buttonStyle(Press())
+                .disabled(!flow.canFinish)
+                .opacity(flow.canFinish ? 1 : 0.45)
             }
-            .buttonStyle(Press())
-            .disabled(!flow.canFinish)
-            .opacity(flow.canFinish ? 1 : 0.45)
-            .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 12)
+            .padding(.horizontal, 12).padding(.top, 14).padding(.bottom, 12)
         }
+    }
+}
+
+/// The floor plan as it is being built, with where the phone is and points. A tap makes it bigger.
+private struct MapCard: View {
+    var flow: ScanFlow
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    private var walls: String {
+        switch flow.live.walls.count {
+        case 0: "Finding walls"
+        case 1: "1 wall"
+        case let n: "\(n) walls"
+        }
+    }
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous), isBig = flow.mapIsBig
+        Button { withAnimation(still ? nil : .easeOut(duration: 0.2)) { flow.mapIsBig.toggle() } } label: {
+            VStack(spacing: 0) {
+                ScanMap(saved: flow.mapRooms, live: flow.live, pose: flow.pose)
+                    .frame(height: isBig ? 280 : 114)
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: isBig ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right").type(12, .semibold, .white)
+                            .shadow(color: .black.opacity(0.6), radius: 2).padding(9)
+                    }
+                HStack(spacing: 6) {
+                    Image(systemName: flow.isClosed ? "checkmark.circle.fill" : "viewfinder").type(12, .semibold, flow.isClosed ? Look.hex(0x65ffc1) : .white)
+                    Text(walls).type(12, .semibold, .white).monospacedDigit().lineLimit(1)
+                }
+                .frame(maxWidth: .infinity).frame(height: 30)
+                .background(.black.opacity(0.25))
+            }
+            .frame(maxWidth: isBig ? .infinity : 144)
+            .background(Look.hex(0x182026, 0.86))
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.white.opacity(0.3), lineWidth: 1))
+            .contentShape(shape)
+        }
+        .buttonStyle(Press())
+        .accessibilityLabel("Map of the scan, \(walls)" + (flow.isClosed ? ", all closed" : ""))
+        .accessibilityHint(isBig ? "Makes it smaller" : "Makes it bigger")
     }
 }
 

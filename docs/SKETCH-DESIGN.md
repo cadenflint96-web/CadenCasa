@@ -418,7 +418,7 @@ great!"
    - Townhome: the same, and shared walls get half.
    - Condo unit: inside measurements, no wall added (ANSI-VERIFY #14).
 3. *Camera:* one room at a time, a hint at the top, a small model of the room and the saved rooms at the bottom,
-   one button: Finish room.
+   one button: Finish room. (The model became the map of Round 10.)
 4. *Room card:* size, sq ft inside, ceiling, and a name suggested from what the scanner saw (bed, toilet and tub, stove,
    sofa). This is Apple's on-device recognition, no internet and no Claude. When nothing says what it is, nothing is
    picked. Next room confirms it. "Garage" makes the room its own area, stopping at the garage side of the wall it
@@ -430,6 +430,7 @@ great!"
    - A space with rooms all around it, or a pocket up to about 5 ft wide at the edge, is a **space nobody scanned**. The
      app never decides what it is: Scan it now / Stairs down (counted here) / Closet or wall (counted) / Open to below
      (left out, its own Open to Below area) / Outside (only at the edge, left out).
+   - A wider place at the edge with scanned rooms on three sides asks **"Nothing scanned here"** (Round 10).
    - A room with a ceiling under 7 ft asks: Nonstandard (its own area) or Count it as finished (a beam or a duct).
    - Townhome: tap the walls shared with a neighbor.
    - Put in sketch waits until these are answered.
@@ -523,8 +524,29 @@ LiDAR depth for the net, RoomPlan
 (which runs on ARKit) finds and measures the walls. ARKit alone has no idea what a wall or a room is; CubiCasa works that out
 on its servers after the upload. The net could later serve as a second opinion on RoomPlan's walls.
 
+### Round 10: the scan map, the missed room and the UAD 3.6 answers (2026-12-13)
+Caden, with a picture as the example: "Add a mini map that shows the current floorplan as I'm building it, with an indicator that
+shows where I'm currently pointing." And: "Add missed room question."
+
+**The map** follows the picture: a dark see-through square at the bottom left with a faint grid, a blue dot for the phone, a white
+cone for where it points, green lines for the room being scanned, and "n walls" under it.
+- Rooms that are saved are white, the one being scanned is green and fills up once its walls close.
+- North doesn't matter: the plan stays still and the dot and the cone move. Pointing at the floor shows where the top of the phone points.
+- It always fits everything scanned so far plus 8 ft around the phone, and steps in or out instead of sliding all the time.
+- A tap makes it as wide as the screen, another tap small again. It stays that way for the next room.
+- Pause is now the round button at the bottom left, next to Finish room, as in the picture. The name of the room is in the middle at the top.
+- While the phone doesn't know where it is, there is no dot.
+
+**The missed room:** on the check page, "Nothing scanned here. About 4.8' × 12.3', next to Bedroom 1 and Bedroom 2. Outside, or a room
+you missed?" with Scan it now / Outside, and Open to below on an upper level. It waits for an answer like the other questions, and
+asks again if the place gets much bigger. A corner with rooms on two sides only is never asked about: it looks like an L-shaped house.
+
+**UAD 3.6:** what counts is in `ANSI-VERIFY.md` and `HANDOFF.md`. On the screens and the PDF: "Apart from the house" and separate
+finished, nonstandard and unfinished totals above and below grade; "Rooms in the GLA" with the others named as not counted;
+"Declaration on the PDF, only if one applies" in the job's details. On the PDF a long name or type goes on below in its own column.
+
 ## Still to get from Caden
-- Round 8: the real outside wall thicknesses used in the field, and whether bigger notches at the edge should be asked about too.
+- Round 8: the real outside wall thicknesses used in the field.
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
 - ~~Aivre's sub-options under Porch/Patio, Outbuilding and Misc.~~ Got them: `AIVRE-SKETCHER.md`, "Types".
 - ANSI Z765-2021 text for rounding (#9), the garage common wall (#12) and the wall shared with a neighbor (#13).

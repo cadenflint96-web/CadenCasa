@@ -1,4 +1,4 @@
-# Handoff (2026-12-13, after the audit of the whole app)
+# Handoff (2026-12-13, after the audit, the UAD 3.6 answers and the scan map)
 
 ## Where we are against the build order (PROJECT_BRIEF.md §13)
 
@@ -9,7 +9,7 @@
 | 3. Editor (phone, Mac, iCloud sync) | **The sketcher is built** for iPhone and Mac from the approved mockup. Installed on Caden's Mac and iPhone; no feedback yet. Sync: see "Where jobs are kept". |
 | 4. AI cleanup (Claude API) | Not started. `AILabelSuggestion` placeholder exists in the model. |
 | 5. Mixed levels and QA (alignment, scan vs tape) | Scanned and drawn levels mix in one job, and a taped length is compared with the scan. Alignment is by dragging. |
-| 6. Sketch page design | The app's screens are designed (`docs/SKETCH-DESIGN.md`, Rounds 1 to 9). The PDF page waits on Caden's section 12 decisions. |
+| 6. Sketch page design | The app's screens are designed (`docs/SKETCH-DESIGN.md`, Rounds 1 to 10). The PDF page waits on Caden's section 12 decisions. |
 | 7. Bluetooth laser input | Later. |
 
 ## How the app is put together
@@ -17,7 +17,7 @@
 - **Screen picture** (`Sources/CadenCasaSketch`): `SketchScene` places walls, numbers and names; `SketchSheet` and `SketchPicture` draw them; `Sketcher+Touch` turns a touch or click into a step.
 - **PDF page** (`SketchLayout`, `PDFRenderer`): placeholder. `SketchLayout+Sketch` feeds it from the sketcher, with an untyped area or an unclosed outline listed under Flags.
 - **Scan rules** (`Sources/CadenCasaCore/Scan`): `RoomPieces` turns the scanner's walls into room outlines, `ScanShape` joins rooms and adds the outside walls, `ScanCheck` is what the check page asks, `Sketcher+Scan` puts the result in the sketch. No camera in it, all tested.
-- **Scan screens** (`App/iPhone/Scan`): `RoomCamera` is the interface; `SurfaceNet` (in `CadenCasaCore/Scan`) weaves the green net from LiDAR depth, `FoundRoom` stands in for the depth with what RoomPlan found, `ScanNet` draws it and the white wall lines into the picture; `LidarCamera` is RoomPlan plus the app's own camera picture (one AR session, the world map saved after every room to find the place again); `PretendCamera` walks a made-up house and is used only in the simulator. `App/Shared/ScanSetupForm` is the kind of home and wall thickness, on both devices.
+- **Scan screens** (`App/iPhone/Scan`): `RoomCamera` is the interface; `SurfaceNet` (in `CadenCasaCore/Scan`) weaves the green net from LiDAR depth, `FoundRoom` stands in for the depth with what RoomPlan found, `ScanNet` draws it and the white wall lines into the picture; `LidarCamera` is RoomPlan plus the app's own camera picture (one AR session, the world map saved after every room to find the place again); `PretendCamera` walks a made-up house and is used only in the simulator. `ScanPose` is where the phone is and which way it points, about ten times a second; `ScanMap` (in `CadenCasaSketch`) draws it on the plan so far. `App/Shared/ScanSetupForm` is the kind of home and wall thickness, on both devices.
 - **Jobs** (`Sources/CadenCasaCore/Jobs/JobFolder.swift`): one JSON file per job, `.cadencasa`, named after the street.
 - **App**: `App/Shared` (jobs, saving, fields, "What is this area?"), `App/iPhone`, `App/Mac`. `App/CadenCasaApp.swift` picks the one for the device.
 - The old form screens are gone. `ManualEntry` (typed perimeter walks) is still in Core and tested, but no screen uses it.
@@ -34,7 +34,7 @@
     device and adds them when the folder is back.
   - What can't be saved is kept in Application Support/Unsaved Jobs (`JobRescue`) and tried again every 15 seconds. The Mac asks
     before quitting if even that failed.
-  - Every file carries `"format": 1` (`JobFolder.format`). **Raise it whenever a file gets something an older app would lose**; an
+  - Every file carries a `"format"` number: 1, or 2 when the job has a declaration (`JobFolder.format(of:)`). **Raise it whenever a file gets something an older app would lose**; an
     older app then leaves the file alone instead of dropping that part.
 - Saving is automatic. A new job nobody filled in is dropped. Deleting asks first, then moves the file to the Trash (Mac) or Recently Deleted in Files (iPhone).
 - Files from the first version are not listed by themselves. Opening one adds a converted copy; the original is not touched.
@@ -43,6 +43,7 @@
 - **Swift package + thin app.** All logic is testable with `swift test`, without a simulator.
 - **XcodeGen** (`project.yml`) instead of a committed `.xcodeproj`. Run `xcodegen` after adding or removing files.
 - **Rendering isolated** in `CadenCasaSketch`, so section 12 can replace the PDF layout alone.
+- **UAD 3.6 decides what counts** (Caden, 2026-12-13, all in `UADRulesTests`): a building of its own is never GLA, whatever type it was given, and is flagged (`SketchDoc+House`: the house is the connected group with the most living area); above and below grade each have separate finished, nonstandard and unfinished totals; bedrooms and baths are counted in the GLA only, the others are named as not counted; above and below grade on one level is flagged; stairs count on the floor they go down from, so nothing suggests "Open to Below" for them; a declaration can be put on the PDF. Condo PDFs keep "ANSI Z765-2021".
 - **ANSI categories follow Fannie Mae's UAD 3.6 guidance**: GLA; finished above grade nonstandard; finished below grade (+ nonstandard); unfinished above/below grade; noncontinuous finished; garage; carport; AZ room; porch; patio; balcony; other.
 - **Low ceilings are reported, not excluded**: under 7 ft goes to the nonstandard line with a flag.
 - **Totals round once**, from the unrounded sum. The sketcher shows one decimal; the PDF totals show whole sq ft. Open: ANSI-VERIFY #9.
@@ -59,7 +60,9 @@
 - Bundle ID `com.cadenflint.cadencasa`, document type `com.cadenflint.cadencasa.job`, iOS 17 / macOS 14 minimum, iPhone only on iOS, portrait only.
 
 ## What was checked (2026-12-13)
-- `swift test`: 235 tests pass (121 core, 99 sketch, 15 for the app's job list). Mac and iPhone builds succeed.
+- `swift test`: 254 tests pass (124 core, 115 sketch, 15 for the app's job list). Mac and iPhone builds succeed.
+- **The question about a missed room**, on 500 made-up houses: all 4,847 edge rooms with rooms on three sides are asked about when left out, and complete houses get no question, also with fronts that step back up to 3 ft.
+- **In the simulator:** the scan map small and big over five rooms, pause, closing the app in the middle, the missed-room question and Scan it now, the new totals, a building apart from the house, the declarations, and the PDF of that job.
 - **The audit** (2026-12-13), with throwaway tools that are not in the repo:
   - Caden's six real scans: the outline lies on the measured walls. The same walls measured in two scans agree within 1 to 3 inches,
     5 at worst. The newest scan had 12.7 ft of outline nobody saw a wall for, and the app said nothing; now it does.
@@ -79,6 +82,7 @@
 - The two files from the first version that were on the Mac open correctly (read only).
 
 ## Not checked
+- **The scan map on a real iPhone.** The direction follows from Apple's camera axes and is tested with numbers, but nobody has walked with it yet.
 - **Heat and battery on a long scan.** The net itself works on Caden's iPhone 17 Pro Max (iOS 27.3). RoomPlan replaces ARKit's settings when it starts, so `LidarCamera.askForDepth` asks for the depth again while it runs. `net.txt` in the scan's folder (Application Support/Scans) is now a log of what was asked, what ARKit's settings were, and how many looks came from the LiDAR or from what was found.
 - **Scan accuracy against a tape.** Scans agree with each other, but nothing was compared with a tape yet, and closing the app in the middle and carrying on was not tried.
 - Real use by Caden on a job.
@@ -89,8 +93,10 @@
 ## Known issues
 - PDF page 2 holds only the statements and flags when the table nearly fills page 1. Placeholder labels can collide. Section 12.
 - Sloped ceilings have model and rules but no screen; the scan only asks about low flat ceilings.
-- **The biggest risk to a scanned area: a room at the edge of the house that nobody scanned.** It is only asked about when it is a pocket up to about 5 ft wide. In the audit 2,178 of 2,262 left-out edge rooms went by without a question (up to 372 sq ft). Two thirds of them have scanned rooms on three sides and could be asked about. Waiting for Caden.
-- Appraisal questions the audit found, all waiting for Caden: `docs/ANSI-VERIFY.md` #3, #5, #14, #15, #16. Also: finished and unfinished below grade share one total on the PDF (UAD 3.6 wants them apart), no "Noncontinuous" type in the sketcher, and a detached building answered as Above Grade / Finished goes into GLA.
+- **A left-out corner room, or one with rooms on only two sides, is not asked about** (up to 384 sq ft in the made-up houses). It looks the same as an L-shaped house. The scan map is where to see it.
+- There is no "Noncontinuous" type in the sketcher. Finished area that touches no other finished area is counted and flagged.
+- UAD 3.6's own totals for a unit also take in rooms below grade and in nonstandard area. The PDF names those as "Not counted", so they can be added by hand where a form wants them.
+- The words of the declarations are the app's own, not the standard's: `docs/ANSI-VERIFY.md` #16.
 - Lines on the PDF are rounded one by one, so they can miss the total by 0.1, and the printed sides of a line don't always multiply to its area. The totals are the exact ones.
 - Saving and reading one job's file happens on the main thread. With a slow iCloud file the app could stall for a moment.
 - A closing miss under 0.05 ft (0.6 inch) is taken as closed without a word: a last wall typed 19.96 becomes 20.0. Below what is printed.
@@ -102,9 +108,9 @@
 - Homebrew is at `/opt/homebrew/bin`; Claude's shell does not load `~/.zprofile`.
 
 ## Next steps, in order
-1. Caden decides about the question for an edge room nobody scanned (see Known issues). Claude's recommendation: ask on the check page.
+1. Caden scans a few rooms with the new map and says whether the dot and the direction are right.
 2. Caden checks one scanned room against a tape, with the crash test from brief §14, and gives the real outside wall thicknesses.
 3. Caden uses the sketcher on a real job and exports a PDF into Aivre (page size, margins); fix what comes up.
 4. Section 12: design the PDF page. Needs finished sketch pages from TOTAL, Aivre or TrueTracts, with address and client blacked out.
-5. Caden checks `docs/ANSI-VERIFY.md` against the Z765-2021 text and answers #3, #5, #14, #15 and #16.
+5. Caden checks `docs/ANSI-VERIFY.md` against the Z765-2021 text, above all the wording of the declarations (#16).
 6. Step 4 AI.

@@ -1,3 +1,4 @@
+import CoreText
 import XCTest
 @testable import CadenCasaCore
 @testable import CadenCasaSketch
@@ -143,5 +144,25 @@ final class UADRulesTests: XCTestCase {
         XCTAssertEqual(try JobFolder.job(from: JobFolder.data(of: job)), job)
         job.toggle(.estimated); job.toggle(.notInspected); XCTAssertNil(job.declarations)
         XCTAssertTrue(String(decoding: try JobFolder.data(of: job), as: UTF8.self).contains("\"format\" : 1"))
+    }
+
+    /// "Basement · Finished (Nonstandard)" used to run into the calculation. Now no text reaches the next column.
+    func testNothingInTheTableRunsIntoTheNextColumn() {
+        var low = box(1, 0, 0, 10, 10, .below, .nonstandard, name: "Storage room behind the old water heater")
+        low.points.append(SketchPoint(-2, 5))  // not a rectangle: the calculation takes more than one line
+        let d = SketchDoc(layers: [SketchLayer(id: "L1", name: "Basement", level: 1)], areas: [low]), style = SketchStyle.placeholder
+        let rows = SketchLayout().tableRows(for: d, SketchReport(d)), starts = [style.margin, style.margin + 150, style.margin + 270]
+        let font = CTFontCreateWithName("Helvetica" as CFString, style.tableTextSize, nil)
+        func width(_ t: String) -> Double { CTLineGetTypographicBounds(CTLineCreateWithAttributedString(NSAttributedString(string: t, attributes: [.init(kCTFontAttributeName as String): font])), nil, nil, nil) }
+        let row = rows.first { $0.cells.count == 4 && $0.cells[3].text == "110.0" }!
+        XCTAssertGreaterThan(row.extraLines.count, 0)
+        for line in [row.cells.dropLast().map { (text: $0.text, x: $0.x) }] + row.extraLines {
+            for c in line where c.x < starts[2] { XCTAssertLessThan(c.x + width(c.text), starts.first { $0 > c.x }!, c.text) }
+        }
+        // and nothing is lost
+        let all = ([row.cells.dropLast().map { (text: $0.text, x: $0.x) }] + row.extraLines).flatMap { $0 }
+        func column(_ x: Double) -> String { all.filter { $0.x == x }.map { $0.text.trimmingCharacters(in: .whitespaces) }.joined(separator: " ") }
+        XCTAssertEqual(column(starts[0]), "Storage room behind the old water heater")
+        XCTAssertEqual(column(starts[1]), "Basement · Finished (Nonstandard)")
     }
 }
