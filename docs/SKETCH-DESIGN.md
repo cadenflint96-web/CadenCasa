@@ -138,12 +138,14 @@ Types, cut-outs and totals
 - (9) Aivre's full UAD 3.6 lists, with unanswered boxes outlined in red.
 - (10) Open to Below is in the Misc list, and is offered for a box inside an upper floor. Caden confirms it.
 - (11) An area with no type is marked on the sketch and the totals page says so.
-- (12) An area drawn inside the house is always cut out. One that is only partly inside is flagged.
+- (12) An area drawn inside the house is always cut out. One that is only partly inside is flagged. (Changed in Round 4:
+  one drawn against a wall becomes its own space, and the house outline shrinks.)
 - (13) Totals keep living and non-living area apart, with a small picture of each shape.
 
 Changing things
 - (14) Move a whole wall: number and arrow, or drag it once it is selected. The shape stays closed.
-- (15) Move an area the same two ways. Touching areas and areas inside it come along.
+- (15) Move an area the same two ways. ~~Touching areas and~~ areas inside it come along. (Changed in Round 4: it moves
+  alone.)
 - (16) Copy, outline copy, rotate by 45°, flip. Labels always stay upright.
 - (17) Tap a measurement to hide it. Measurements never print on top of each other.
 - (18) Your own text: type it in the label search box.
@@ -229,13 +231,54 @@ Small choices made in mockup 2 that Caden has not confirmed:
 - Only two answers are filled in ahead of time, and both still need Save: the first area on a level starts as Above
   Grade, Finished; a box inside an upper floor starts as Open to Below.
 - "Later" closes the type sheet and leaves the area marked as having no type.
-- A box inside the house moves by itself. A button on the card switches between "Moves with" and "Moves alone".
+- ~~A box inside the house moves by itself.~~ Round 4: everything starts as "Moves alone". The button on the card switches
+  to "Moves with".
 - "Same spot" puts a copied floor straight above the one it came from.
 - Moving a house wall does not take a touching porch with it. Pushed into the porch, the overlap is flagged. Pulled
   away, the gap is not.
 - Open to Below and Non Calculated Area are listed under "Cut out, not floor area".
 - A name too long for a small area goes onto two lines.
 - The card for a selected wall or area sits at the bottom right, beside the arrows.
+
+### Round 4: feedback on mockup 2 (Caden, 2026-12-12, with a video)
+1. **The garage becomes its own space**, as in TOTAL. The house outline gives that space up for good: its walls, its
+   measurements and its yellow highlight stop at the garage. Checked in TOTAL first (`TOTAL-SKETCHER.md`, "Cutting an
+   area out of the house").
+2. **The first floor moves on its own**, without the garage. This is different from TOTAL on purpose: there, areas that
+   touch move together.
+3. **An arrow always jumps to the next dot in the direction tapped or swiped**, from where the end of the line is now.
+   This replaces two older rules: the sideways swipe that bent a wall onto "any corner", and the opposite arrow
+   stepping back. Working name: **dot jump** (Claude's suggestion; Caden asked for a name and has not confirmed one).
+4. **45° arrows on the pad.** With a number, that length along the slant. With no number, a dot jump.
+
+How mockup 3 does it (same link):
+- *Split.* An area drawn inside another one, against one of its walls, is taken out of that outline. One line from wall
+  to wall is enough. Both areas keep a corner where they meet, so the house's bottom wall reads 15' and 20'.
+- A box that touches no wall stays a hole: the house outline does not change, and the box is subtracted.
+- Deleting the garage does not give the space back to the house (same as TOTAL). Undo does.
+- If the cut leaves the house in two parts, both parts stay.
+- *Dot jump.* A dot is any place on the way that is in line with a corner, or where a slanted line meets a slanted wall.
+  Every jump lands on a dot that was already showing. Back on the starting corner, nothing is waiting.
+- It stops at in-line places too, not only real corners. Going right along the top of Caden's house it stops above the
+  garage corner (15') before the far corner (35').
+- For the slanted arrows only the next dot shows, or the screen would fill with dots.
+- The slanted arrows are hidden while a straight wall is selected in Modify.
+
+Hand answers for unit tests (158 cases were checked in all):
+
+| Case | Answer |
+|---|---|
+| 35 × 50 house less a 20 × 20 corner, then one 20' line across | 1,450 becomes house **1,050** and garage **400** |
+| Its right wall | 50' becomes **30'** (house) and **20'** (garage) |
+| Garage deleted | house stays **1,050** |
+| Garage pushed 4' into the house | **80** sq ft flagged, house 970, never counted twice |
+| 12 × 8 notch in the middle of a wall of a 30 × 20 house | outline **504**, 8 corners |
+| 30 × 50 house drawn over a 30 × 10 garage across its middle | two parts of **600** |
+| Video: 10' at 45° from the top left corner, then up, right, right, down, down | (7.1, 0), (15, 0), (35, 0), (35, −7.1), (35, −30) |
+| ↘ from that corner with no number, twice | **21.2'** (in line with 15'), then **42.4'** (the bottom wall) |
+
+Still open from mockup 2: when a house wall moves, should a touching porch move with it, or stay put with a warning
+about the gap?
 
 ## Still to get from Caden
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
