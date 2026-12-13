@@ -59,7 +59,7 @@
 - Bundle ID `com.cadenflint.cadencasa`, document type `com.cadenflint.cadencasa.job`, iOS 17 / macOS 14 minimum, iPhone only on iOS, portrait only.
 
 ## What was checked (2026-12-13)
-- `swift test`: TESTCOUNT. Mac and iPhone builds succeed.
+- `swift test`: 235 tests pass (121 core, 99 sketch, 15 for the app's job list). Mac and iPhone builds succeed.
 - **The audit** (2026-12-13), with throwaway tools that are not in the repo:
   - Caden's six real scans: the outline lies on the measured walls. The same walls measured in two scans agree within 1 to 3 inches,
     5 at worst. The newest scan had 12.7 ft of outline nobody saw a wall for, and the app said nothing; now it does.
@@ -68,6 +68,8 @@
   - 2,100 made-up homes from scan to sketch: the check page and the sketch always say the same. Changing the wall thickness later
     gives what a fresh scan would within 4.3 sq ft.
   - Areas, overlaps and cutouts against a second way of working them out, thousands of cases: no double counting.
+  - Drawing: about a million random steps (pad, keys, taps, drags, undo, floors) on iPhone and Mac rules before the fixes and 1.5 million on the fixed
+    version: no crash, undo exact, typed lengths kept, nothing counted twice. Outlines that touch or cross themselves are pointed out.
   - Independent reviews of the area math, the saving and the drawing; every finding was checked again before it was fixed.
 - **In the simulator after the audit:** files from the older version open; a room that was measured but not named survives closing the
   app; the amber note about a side without a wall.
@@ -82,6 +84,7 @@
 - Real use by Caden on a job.
 - Finishing a PDF export through the Mac save window, and importing a PDF into Aivre.
 - Placing a copied area on the iPhone; right-click delete on the Mac.
+- The Mac's "Your last changes couldn't be saved" question when quitting: the rule behind it is tested, the window itself was not seen.
 
 ## Known issues
 - PDF page 2 holds only the statements and flags when the table nearly fills page 1. Placeholder labels can collide. Section 12.
@@ -90,14 +93,18 @@
 - Appraisal questions the audit found, all waiting for Caden: `docs/ANSI-VERIFY.md` #3, #5, #14, #15, #16. Also: finished and unfinished below grade share one total on the PDF (UAD 3.6 wants them apart), no "Noncontinuous" type in the sketcher, and a detached building answered as Above Grade / Finished goes into GLA.
 - Lines on the PDF are rounded one by one, so they can miss the total by 0.1, and the printed sides of a line don't always multiply to its area. The totals are the exact ones.
 - Saving and reading one job's file happens on the main thread. With a slow iCloud file the app could stall for a moment.
+- A closing miss under 0.05 ft (0.6 inch) is taken as closed without a word: a last wall typed 19.96 becomes 20.0. Below what is printed.
+- Two open outlines whose ends meet are not joined. Both are flagged; draw one of them over to the other's start.
+- A jog shorter than 0.3 ft counts in the area but prints no number.
+- The Mac does not take feet and inches (12'6 is refused with a hint to type 12.5).
 - `ScanMemory` forgets the place of a scan after 60 days, also for one that isn't finished.
 - No app icon. No CI on GitHub.
 - Homebrew is at `/opt/homebrew/bin`; Claude's shell does not load `~/.zprofile`.
 
 ## Next steps, in order
-1. Caden tries the sketcher on their iPhone and Mac; fix what comes up.
-2. Caden exports a PDF and checks that it imports into Aivre (page size, margins).
-3. Section 12: design the PDF page. Needs finished sketch pages from TOTAL, Aivre or TrueTracts, with address and client blacked out.
-4. Caden checks `docs/ANSI-VERIFY.md` against the Z765-2021 text, first #9 (rounding), #12 (garage wall) and #13 (wall shared with a neighbor).
-5. Caden tries the net and checks one room against a tape (see Not checked), with the crash test from brief §14; fix what comes up. Ask for the real outside wall thicknesses.
+1. Caden decides about the question for an edge room nobody scanned (see Known issues). Claude's recommendation: ask on the check page.
+2. Caden checks one scanned room against a tape, with the crash test from brief §14, and gives the real outside wall thicknesses.
+3. Caden uses the sketcher on a real job and exports a PDF into Aivre (page size, margins); fix what comes up.
+4. Section 12: design the PDF page. Needs finished sketch pages from TOTAL, Aivre or TrueTracts, with address and client blacked out.
+5. Caden checks `docs/ANSI-VERIFY.md` against the Z765-2021 text and answers #3, #5, #14, #15 and #16.
 6. Step 4 AI.

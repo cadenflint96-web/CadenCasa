@@ -511,6 +511,18 @@ final class SketchEditingTests: XCTestCase {
         XCTAssertNotNil(b.s.side)
     }
 
+    /// A wall that runs exactly through another corner: the two sides of the outline count against each other (95.5 instead of
+    /// 120 + 24.5 = 144.5), so it has to be pointed out. Found by the random test.
+    func testAnOutlineThatTouchesItsOwnCornerIsPointedOut() {
+        let b = SketchBench()
+        b.house(30, 20)
+        var d = b.doc
+        d.areas[0].points = [(0, 0), (-7, 0), (0, -7), (12, -27), (0, -27)].map { SketchPoint(Double($0.0), Double($0.1)) }
+        let r = SketchReport(d)
+        XCTAssertEqual(r.relations.crossed, [d.areas[0].id])
+        XCTAssertTrue(r.warnings.contains { $0.target == .area(d.areas[0].id) }, "\(r.warnings.map(\.title))")
+    }
+
     func testDeleteSaysWhatItDeleted() {
         let b = SketchBench(SketchDoc(), .mac)
         b.house(30, 20)

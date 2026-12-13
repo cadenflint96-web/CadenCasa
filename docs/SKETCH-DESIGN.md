@@ -391,6 +391,15 @@ try it.** What differs from the mockup or was not in it:
 - In a narrow Mac window the levels become a menu and the tool buttons lose their letters.
 - The iPhone's date opens as a panel from the bottom.
 
+**Changed in the audit** (2026-12-13; each has a test in `SketchEditingTests`, "From the audit")
+- A corrected or pushed wall that brings an open outline back to its start closes it, the same as drawing there.
+- A wall that doubles back over the one before it (32' and 2' back) becomes one wall when the outline closes.
+- iPhone, Modify: with a number typed, a swipe is always an arrow, also when it starts on the picked wall.
+- A tap on a red dot while a number is typed asks for a direction instead of dropping the number.
+- Mac: 12'6, 12 6, 12-6 and 1,200 are refused with a hint (type 12.5). Space doesn't close while a number is typed. Delete says what
+  it deleted, and holding it down stops at the typed number.
+- "Pick type" for an area on another floor lets go of whatever was waiting on this one.
+
 ### Round 8: the LiDAR scan (2026-12-13, mockup 6)
 
 Caden: "Let's design the LiDAR scan next." Clickable in the mockup (https://claude.ai/artifact/PCziSggmMoSc2gKWGGnqCD).
