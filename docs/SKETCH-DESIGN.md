@@ -133,7 +133,7 @@ Choices made in the mockup that Caden has not decided yet:
 - Bedrooms and baths are always numbered; other rooms only when there are two or more.
 - Areas outside GLA are tinted light grey on the drawing screen (not a PDF decision).
 - The drawing zooms itself to fit; no pinch zoom yet.
-- Not in the mockup: copy and rotate, LiDAR scan, the Mac layout, the PDF page, the Unit field, levels 5–10.
+- Not in the mockup: copy and rotate, Open to Below, LiDAR scan, the Mac layout, the PDF page, the Unit field, levels 5–10.
 
 ### Mockup 1 feedback (2026-12-12, comment on the mockup)
 - **Every side is length → swipe (or arrow) → enter.** Swiping only shows a preview; enter confirms it.
