@@ -234,8 +234,8 @@ Small choices made in mockup 2 that Caden has not confirmed:
 - ~~A box inside the house moves by itself.~~ Round 4: everything starts as "Moves alone". The button on the card switches
   to "Moves with".
 - "Same spot" puts a copied floor straight above the one it came from.
-- Moving a house wall does not take a touching porch with it. Pushed into the porch, the overlap is flagged. Pulled
-  away, the gap is not.
+- ~~Moving a house wall does not take a touching porch with it. Pushed into the porch, the overlap is flagged. Pulled
+  away, the gap is not.~~ Decided: it stays and the gap is flagged (Round 4, item 5).
 - Open to Below and Non Calculated Area are listed under "Cut out, not floor area".
 - A name too long for a small area goes onto two lines.
 - The card for a selected wall or area sits at the bottom right, beside the arrows.
@@ -250,6 +250,7 @@ Small choices made in mockup 2 that Caden has not confirmed:
    This replaces two older rules: the sideways swipe that bent a wall onto "any corner", and the opposite arrow
    stepping back. Its name is **dot jump** (confirmed by Caden, 2026-12-12). Use that name in notes, code and tests.
 4. **45° arrows on the pad.** With a number, that length along the slant. With no number, a dot jump.
+5. **Moving a house wall leaves a touching porch where it is, and warns about the gap** ("Stay, warn me").
 
 How mockup 3 does it (same link):
 - *Split.* An area drawn inside another one, against one of its walls, is taken out of that outline. One line from wall
@@ -264,7 +265,16 @@ How mockup 3 does it (same link):
 - For the slanted arrows only the next dot shows, or the screen would fill with dots.
 - The slanted arrows are hidden while a straight wall is selected in Modify.
 
-Hand answers for unit tests (158 cases were checked in all):
+- *Gap warning.* Works for anything that lay against the moved wall (porch, garage, patio), whichever of the two areas
+  the wall belongs to. It shows in three places: a message at once, "2' gap" in red under the area's name, and a line on
+  the totals page with the width and the length of the gap.
+- The gap is measured fresh each time. It goes away when the two touch again, when something is drawn in the gap, when
+  one of them is deleted, or with undo. It cannot be waved away by hand.
+- Moving a whole area away on purpose is not flagged.
+- Not covered in the mockup: changing a wall's length opens the shape, and closing it again forgets the gap. The real
+  editor should keep it.
+
+Hand answers for unit tests (185 cases were checked in all):
 
 | Case | Answer |
 |---|---|
@@ -276,9 +286,10 @@ Hand answers for unit tests (158 cases were checked in all):
 | 30 × 50 house drawn over a 30 × 10 garage across its middle | two parts of **600** |
 | Video: 10' at 45° from the top left corner, then up, right, right, down, down | (7.1, 0), (15, 0), (35, 0), (35, −7.1), (35, −30) |
 | ↘ from that corner with no number, twice | **21.2'** (in line with 15'), then **42.4'** (the bottom wall) |
-
-Still open from mockup 2: when a house wall moves, should a touching porch move with it, or stay put with a warning
-about the gap?
+| 30 × 20 house, 12 × 8 porch below it, house wall moved 2' away | house **540**, porch **96**, **2'** gap along **12'** |
+| The same wall moved 2' into the porch | 24 sq ft overlap flagged, no gap |
+| Then 5' back the other way | **3'** gap |
+| Porch wrapping a corner, side wall moved 2' in | **2'** gap along 10', though it still touches below |
 
 ## Still to get from Caden
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
