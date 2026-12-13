@@ -90,6 +90,16 @@ final class PretendCamera: RoomCamera {
         found.things = found.things.prefix(1) + [FoundRoom.Box(floorUnder: ends.flatMap { [$0, $1] })].compactMap { $0 }
     }
 
+    /// In the plan of the house, where the middle of the room is not at 0.
+    private func pose(_ t: simd_float4x4) -> ScanPose? {
+        guard let o = room?.outline, !o.isEmpty else { return nil }
+        let z = t.columns.2, y = t.columns.1
+        var p = ScanPose(place: [t.columns.3.x, t.columns.3.y, t.columns.3.z], looking: -[z.x, z.y, z.z], top: [y.x, y.y, y.z])
+        p.at.x += o.map(\.x).reduce(0, +) / Double(o.count)
+        p.at.y += o.map(\.y).reduce(0, +) / Double(o.count)
+        return p
+    }
+
     /// Turns on the spot, once around in 14 seconds, and looks ten times a second.
     private func lookAround() {
         turn = 0
@@ -103,6 +113,7 @@ final class PretendCamera: RoomCamera {
                 place.columns.3 = [0, 1.5, 0, 1]
                 eye.simdTransform = place
                 n += 1
+                if n % 6 == 0 { onEvent?(.at(pose(place))) }
                 if n % 6 == 0 { net.add { [found, place] in found.look(width: 144, height: 192, focal: [150, 150], middle: [71.5, 95.5], place: place) } }
             }
         }

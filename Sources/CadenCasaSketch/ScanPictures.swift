@@ -120,7 +120,7 @@ public struct ScanPlan: View {
             let b = box(o), size = "\(SketchFormat.length(b.w)) × \(SketchFormat.length(b.h))", name = check.names[i] == ScannedRoom.noLabel ? "" : check.names[i], r = check.scan.rooms[i]
             add(name, fits(size, o) && fits(name, o) ? size : "", o, room: i, isOpen: r.asksAboutCeiling && r.low == nil)
         }
-        for k in check.shape.open { add("Missed", "", k.outline, room: nil, isOpen: true) }
+        for k in check.shape.open { add(k.isWide ? "Missed?" : "Missed", "", k.outline, room: nil, isOpen: true) }
         for k in check.shape.answered where k.answer != .outside {
             let long = k.answer == .stairs ? "Stairs" : k.answer.title, short = k.answer == .stairs ? "Stairs" : k.answer == .closet ? "Counted" : "Open"
             add(fits(long, k.gap.outline) ? long : short, "", k.gap.outline, room: nil, isOpen: false)
@@ -162,37 +162,6 @@ public struct RoomsPicture: View {
                 c.fill(p, with: .color(Look.accentSoft2))
                 c.stroke(p, with: .color(Look.accent), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
             }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
-/// The small model over the camera: the saved rooms flat, the walls of this one standing. White on the picture.
-public struct ScanModel: View {
-    var saved: [[SketchPoint]], live: RoomPieces
-
-    public init(saved: [[SketchPoint]], live: RoomPieces) {
-        self.saved = saved
-        self.live = live
-    }
-
-    public var body: some View {
-        Canvas { c, size in
-            /// Seen from above at an angle.
-            func ob(_ p: SketchPoint, _ z: Double) -> CGPoint { CGPoint(x: p.x + p.y * 0.42, y: -(p.y * 0.5) - z * 0.62) }
-            let floor = live.outline ?? []
-            let all = (saved.flatMap { $0 } + floor).map { ob($0, 0) } + live.walls.flatMap { w in [ob(w.a, 0), ob(w.b, 0), ob(w.a, w.height), ob(w.b, w.height)] }
-            guard let x0 = all.map(\.x).min(), let x1 = all.map(\.x).max(), let y0 = all.map(\.y).min(), let y1 = all.map(\.y).max() else { return }
-            let k = min((size.width * 0.7) / max(x1 - x0, 1), (size.height - 16) / max(y1 - y0, 1), 7.5)
-            func at(_ p: SketchPoint, _ z: Double = 0) -> CGPoint { let q = ob(p, z); return CGPoint(x: size.width / 2 + (q.x - (x0 + x1) / 2) * k, y: size.height / 2 + (q.y - (y0 + y1) / 2) * k) }
-            func shape(_ o: [CGPoint]) -> Path { Path { p in p.addLines(o); p.closeSubpath() } }
-            func put(_ p: Path, _ fill: Double, _ line: Double, _ width: Double) {
-                c.fill(p, with: .color(.white.opacity(fill)))
-                c.stroke(p, with: .color(.white.opacity(line)), style: StrokeStyle(lineWidth: width, lineJoin: .round))
-            }
-            for o in saved where o.count > 2 { put(shape(o.map { at($0) }), 0.1, 0.45, 1) }
-            if floor.count > 2 { put(shape(floor.map { at($0) }), 0.22, 1, 1.5) }
-            for w in live.walls { put(shape([at(w.a), at(w.b), at(w.b, w.height), at(w.a, w.height)]), 0.16, 1, 1.5) }
         }
         .accessibilityHidden(true)
     }

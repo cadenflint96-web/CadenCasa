@@ -9,6 +9,8 @@ enum CameraEvent {
     /// It looks for a place it has seen before.
     case finding
     case sees(RoomPieces)
+    /// Where the phone is and points, about ten times a second. Nil while it doesn't know.
+    case at(ScanPose?)
     /// Something to do better. Empty when all is well.
     case tip(String)
     /// The room after Finish room, or after the scanner stopped by itself (`note` says why). Nil: it could not be worked out.

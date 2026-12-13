@@ -14,6 +14,8 @@ public struct Job: Codable, Hashable, Sendable, Identifiable {
     public var structures: [Structure]
     /// What was drawn in the sketcher. Nil until a job from the first version is converted or anything is drawn.
     public var sketch: SketchDoc?
+    /// Nil: none applies, as for nearly every house.
+    public var declarations: [Declaration]?
 
     public init(
         id: UUID = UUID(),
@@ -53,7 +55,7 @@ public struct Job: Codable, Hashable, Sendable, Identifiable {
 
     /// Nobody has put anything in it yet.
     public var isBlank: Bool {
-        address.isEmpty && orderNumber.isEmpty && notes.isEmpty && structures.isEmpty && sketch?.isStarted != true && (sketch?.labels.isEmpty ?? true) && sketch?.scan == nil
+        address.isEmpty && orderNumber.isEmpty && notes.isEmpty && structures.isEmpty && sketch?.isStarted != true && (sketch?.labels.isEmpty ?? true) && sketch?.scan == nil && declarations == nil
     }
 }
 

@@ -54,6 +54,13 @@ public struct ScanCheck: Sendable {
 
         for (i, g) in shape.open.enumerated() {
             let near = g.beside.prefix(2).map(beside).joined(separator: " and ")
+            if g.isWide {
+                // what is open to below can only be upstairs
+                cards.append(Card(title: "Nothing scanned here",
+                                  detail: "About \(F.length(g.width)) × \(F.length(g.height))" + (near.isEmpty ? "" : ", next to " + near) + ". Outside, or a room you missed?",
+                                  picks: [("Scan it now", .scan(gap: i)), ("Outside", .answer(gap: i, .outside))] + (scan.level > 1 ? [("Open to below", .answer(gap: i, .open))] : [])))
+                continue
+            }
             let answers = GapAnswer.Answer.allCases.filter { $0 != .outside || g.isAtEdge }
             cards.append(Card(title: "A space nobody scanned",
                               detail: "About \(F.length(g.width)) × \(F.length(g.height))" + (near.isEmpty ? "" : ", next to " + near) + ". What is it?",

@@ -33,8 +33,10 @@ final class SketchEditingTests: XCTestCase {
         b = SketchBench()
         b.house(30, 20); b.s.pick(.modify); b.s.addLayer(); XCTAssertEqual(b.s.mode, .draw, "an empty floor has nothing to modify"); b.house(30, 20); XCTAssertEqual(b.last.name, "Second Floor")
         b.start(10, 5); b.wall(5, right); b.wall(4, up); b.wall(5, left); b.wall(4, down)
-        XCTAssertEqual(b.s.question?.kind, "Open to Below", "offered upstairs, and it still asks"); XCTAssertNotEqual(b.s.question?.why, "")
-        b.s.saveAnswer(); XCTAssertEqual(b.gla, "1,180.0") // 600 + 580
+        // stairs count on the floor they go down from, so "Open to Below" is never filled in by itself
+        XCTAssertEqual(b.s.question?.scope, .misc); XCTAssertEqual(b.s.question?.kind, ""); XCTAssertTrue(b.s.question!.why.contains("the stairs count on this floor"))
+        b.s.saveAnswer(); XCTAssertEqual(b.s.sheet, .question, "it still asks")
+        b.answer(.misc, "Open to Below"); XCTAssertEqual(b.gla, "1,180.0") // 600 + 580
 
         b = SketchBench()
         b.house(30, 20); b.start(25, 5); b.wall(10, right); b.wall(6, up); b.wall(10, left); XCTAssertNil(b.s.sheet); b.wall(6, down); b.answer(.porch, "Deck")
@@ -133,7 +135,7 @@ final class SketchEditingTests: XCTestCase {
         b.s.arm("Bedroom"); b.tap(feet: 10, 16); XCTAssertEqual(b.scene.rooms.last?.text, "Bedroom 1")
         b.s.arm("Den"); b.tap(feet: 22, 16); XCTAssertEqual(b.scene.rooms.last?.text, "Den"); b.tap(feet: 10, 4)
         XCTAssertEqual(b.scene.rooms.suffix(2).map(\.text), ["Den 1", "Den 2"])
-        XCTAssertEqual(b.doc.roomCounts, "1 bedroom · 0.0 baths")
+        XCTAssertEqual(b.report.roomCounts, "1 bedroom · 0.0 baths")
         b.tap(feet: 10, 4); XCTAssertNotNil(b.s.selectedLabel); b.s.deleteLabel(); XCTAssertEqual(b.doc.labels.count, 4)
     }
 
@@ -196,7 +198,7 @@ final class SketchEditingTests: XCTestCase {
         b.wall(30, right); b.wall(10, up); b.wall(30, left); b.wall(10, down); b.answer(.garage, "Garage")
         b.start(0, -20); b.wall(30, right); b.wall(50, up); b.wall(30, left); b.wall(50, down); b.answer(.above, .finished)
         XCTAssertEqual(b.doc.areas.dropFirst().map(\.size), [600, 600]); XCTAssertEqual(b.doc.areas.dropFirst().map(\.name), ["First Floor", "First Floor"])
-        XCTAssertEqual(b.gla, "1,200.0"); XCTAssertEqual(b.warnings, [])
+        XCTAssertEqual(b.gla, "1,200.0"); XCTAssertEqual(b.warnings, ["First Floor touches no other finished area"], "only the garage ties the two halves together")
         b = SketchBench(.sample); near(b.area(1).size, 1456); near(b.net(1), 1456)
     }
 

@@ -12,6 +12,9 @@ public struct ScanShape: Sendable {
     static let wallGap = 0.5
     /// A pocket up to about 5 ft wide, or any space with rooms all around it, is a space nobody scanned.
     static let pocketGap = 2.6
+    /// A wider space at the edge is asked about when rooms stand on three sides of it and it is at least 4 ft both ways, with
+    /// the walls around it. Anything flatter is a step in the front of the house.
+    static let bayGap = 2.0
     /// A wall inside the house, for telling how big an unscanned space is between its own walls.
     static let insideWall = 0.4
 
@@ -43,10 +46,17 @@ public struct ScanShape: Sendable {
         public var width: Double, height: Double
         /// It can be reached from outside, so it could be outside.
         public var isAtEdge: Bool
+        /// Too wide for a closet or a stair: a room that was missed, or a patio, a courtyard, the space over a great room.
+        public var isWide: Bool
         /// The rooms it lies against, the longest wall first.
         public var beside: [Int]
         /// A spot inside it.
         public var middle: P
+
+        /// Is this answer about this space?
+        func isMeant(by a: GapAnswer, at spot: P) -> Bool {
+            region.contains(spot) && (a.size.map { region.squareFeet <= $0 * 1.25 + 10 } ?? !isWide)
+        }
     }
 
     /// A space Caden answered for: the number of the answer in the scan.
@@ -80,7 +90,7 @@ public struct ScanShape: Sendable {
         while true {
             (whole, gaps) = Self.look(solid, filled)
             let hit = gaps.compactMap { g -> Answered? in
-                scan.answers.indices.first { i in !used.contains { $0.number == i } && scan.answers[i].answer != .outside && g.region.contains(spots[i]) }
+                scan.answers.indices.first { i in !used.contains { $0.number == i } && scan.answers[i].answer != .outside && g.isMeant(by: scan.answers[i], at: spots[i]) }
                     .map { Answered(number: $0, answer: scan.answers[$0].answer, gap: g) }
             }
             if hit.isEmpty { break }
@@ -89,7 +99,7 @@ public struct ScanShape: Sendable {
         }
         var left: [Gap] = []
         for g in gaps {
-            let i = scan.answers.indices.first { scan.answers[$0].answer == .outside && g.isAtEdge && g.region.contains(spots[$0]) }
+            let i = scan.answers.indices.first { scan.answers[$0].answer == .outside && g.isAtEdge && g.isMeant(by: scan.answers[$0], at: spots[$0]) }
             if let i { used.append(Answered(number: i, answer: .outside, gap: g)) } else { left.append(g) }
         }
         answered = used.sorted { $0.number < $1.number }
@@ -148,7 +158,7 @@ public struct ScanShape: Sendable {
         func surrounded(_ p: P) -> Bool { around.loops.contains { ScanRegion([$0]).contains(p) } }
         let empty = ScanMath.traced(whole.edges + wide.edges) { p in !whole.contains(p) && (wide.contains(p) || surrounded(p)) }
         let walls = rooms.flatMap(\.edges)
-        let gaps = empty.loops.filter { G.signedArea($0) > 0 }.compactMap { l -> Gap? in
+        func gap(_ l: [P], of empty: ScanRegion, isWide: Bool) -> Gap? {
             let own = ScanRegion([l])
             let region = ScanRegion([l] + empty.loops.filter { G.signedArea($0) < 0 && own.contains(ScanMath.middle(of: ScanRegion([$0.reversed()]))) })
             // thinner than a wall, or smaller than anything worth asking about
@@ -156,10 +166,39 @@ public struct ScanShape: Sendable {
             let less = ScanMath.traced(region.edges + ScanMath.grown(rooms, by: insideWall).edges) { p in region.contains(p) && !ScanMath.isNear(p, walls, insideWall) && !rooms.contains { $0.contains(p) } }
             let inner = less.isEmpty ? region : less, box = inner.box, spot = ScanMath.middle(of: inner)
             let touching = rooms.enumerated().map { i, r in (i, Self.along(r, region)) }.filter { $0.1 > 0.3 }.sorted { $0.1 > $1.1 }
-            return Gap(region: region, inner: inner, width: box.x1 - box.x0, height: box.y1 - box.y0, isAtEdge: !surrounded(spot),
+            return Gap(region: region, inner: inner, width: box.x1 - box.x0, height: box.y1 - box.y0, isAtEdge: !surrounded(spot), isWide: isWide,
                        beside: touching.map(\.0), middle: spot)
         }
+        let bays = Self.bays(whole, wide, surrounded)
+        let gaps = empty.loops.filter { G.signedArea($0) > 0 }.compactMap { gap($0, of: empty, isWide: false) }
+            + bays.loops.filter { G.signedArea($0) > 0 }.compactMap { gap($0, of: bays, isWide: true) }
         return (whole, gaps.sorted { ($0.middle.y, $0.middle.x) < ($1.middle.y, $1.middle.x) })
+    }
+
+    /// The wider spaces at the edge with rooms on three sides: whoever stands there and looks along the walls of the house,
+    /// left, right, up and down the sheet, sees it three times.
+    private static func bays(_ whole: ScanRegion, _ wide: ScanRegion, _ surrounded: (P) -> Bool) -> ScanRegion {
+        let edges = whole.edges, b = whole.box, corners = whole.loops.flatMap { $0 }
+        func inBay(_ p: P) -> Bool {
+            var l = false, r = false, u = false, d = false
+            for w in edges {
+                if (w.a.y > p.y) != (w.b.y > p.y) {
+                    if (w.b.x - w.a.x) * (p.y - w.a.y) / (w.b.y - w.a.y) + w.a.x < p.x { l = true } else { r = true }
+                }
+                if (w.a.x > p.x) != (w.b.x > p.x) {
+                    if (w.b.y - w.a.y) * (p.x - w.a.x) / (w.b.x - w.a.x) + w.a.y < p.y { d = true } else { u = true }
+                }
+            }
+            let sides = [l, r, u, d].filter { $0 }.count
+            // seen all four times it can still be a yard that is open on one side
+            return sides >= 3 && !whole.contains(p) && !wide.contains(p) && !surrounded(p)
+        }
+        // it can only end at a wall, or straight across from a corner
+        let across = Set(corners.map(\.y)).map { (a: P(b.x0, $0), b: P(b.x1, $0)) } + Set(corners.map(\.x)).map { (a: P($0, b.y0), b: P($0, b.y1)) }
+        let all = ScanMath.traced(edges + wide.edges + across, inBay)
+        if all.isEmpty { return all }
+        let core = ScanMath.shrunk(all, by: bayGap)
+        return core.isEmpty ? core : ScanMath.grown([core], by: bayGap)
     }
 
     /// How many feet of wall two spaces have in common.

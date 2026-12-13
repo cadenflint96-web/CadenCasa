@@ -13,7 +13,7 @@ public struct SketchLayout {
     public func pages(for job: Job, report: AreaReport? = nil) -> [SketchPage] {
         if let doc = job.sketch {
             let r = SketchReport(doc)
-            return pages(for: job, gla: ANSIRules.roundSquareFeet(r.gla), panels: panels(for: doc), rows: tableRows(for: doc, r))
+            return pages(for: job, gla: ANSIRules.roundSquareFeet(r.gla), panels: panels(for: doc, r), rows: tableRows(for: doc, r, job.declarations ?? []))
         }
         let report = report ?? AreaCalculator.report(for: job)
         return pages(for: job, gla: report.gla, panels: panels(for: job), rows: tableRows(for: report))
@@ -63,7 +63,7 @@ public struct SketchLayout {
     /// Just the drawing, no title or table. Used for on-screen previews.
     public func drawingPage(for job: Job, width: Double, height: Double, inset: Double = 8) -> SketchPage {
         SketchPage(width: width, height: height,
-                   elements: drawing(job.sketch.map { panels(for: $0) } ?? panels(for: job), in: (x: inset, y: inset, w: width - 2 * inset, h: height - 2 * inset)))
+                   elements: drawing(job.sketch.map { panels(for: $0, SketchReport($0)) } ?? panels(for: job), in: (x: inset, y: inset, w: width - 2 * inset, h: height - 2 * inset)))
     }
 
     // MARK: Drawing
@@ -195,7 +195,8 @@ public struct SketchLayout {
 
     struct TableRow {
         var cells: [(text: String, x: Double, alignment: TextAlignment)]
-        var extraLines: [(text: String, x: Double)] = []
+        /// Each of them can have text in more than one column.
+        var extraLines: [[(text: String, x: Double)]] = []
         var bold = false
         var rule = false
         var lineCount: Int { 1 + extraLines.count }
@@ -204,8 +205,7 @@ public struct SketchLayout {
         func elements(line: Int, at y: Double, style: SketchStyle) -> [SketchElement] {
             let baseline = y + style.tableTextSize
             if line > 0 {
-                let l = extraLines[line - 1]
-                return [.text(l.text, at: PagePoint(l.x, baseline), size: style.tableTextSize, bold: false, alignment: .left, rotationDegrees: 0)]
+                return extraLines[line - 1].map { .text($0.text, at: PagePoint($0.x, baseline), size: style.tableTextSize, bold: false, alignment: .left, rotationDegrees: 0) }
             }
             var e: [SketchElement] = []
             if rule {
@@ -239,7 +239,7 @@ public struct SketchLayout {
                         cells: [("  " + line.label, colArea, .left), (line.levelName, colLevel, .left), (first, colCalc, .left),
                                 (line.isDeduction ? "" : (line.source == .scanned ? "LiDAR" : "Tape"), colSource, .left),
                                 (String(format: "%.1f", line.squareFeet), right, .right)],
-                        extraLines: extra))
+                        extraLines: extra.map { [$0] }))
                 }
                 rows.append(TableRow(cells: [("  Total \(name)", colArea, .left),
                                              ((s.totals[category] ?? 0).formatted(.number), right, .right)], bold: true))

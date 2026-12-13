@@ -120,6 +120,27 @@ final class ScanSketchTests: XCTestCase {
         XCTAssertEqual(b.report.parts[0].rows.map(\.detail), ["Level 1 · Finished", "Level 2 · Finished · scanned"])
     }
 
+    /// Two wings and a room between them at the back: the wide space in front of it is asked about once.
+    func testTheQuestionAboutAMissedRoom() {
+        func bench(_ level: Int) -> SketchBench {
+            let b = SketchBench().scan(level, .condo, 0)
+            b.s.changeScan { s in
+                s.rooms = [[0, 0, 10, 30], [10.4, 18, 24, 30], [24.4, 0, 34.4, 30]].map { r in
+                    ScannedRoom(outline: [SketchPoint(r[0], r[1]), SketchPoint(r[2], r[1]), SketchPoint(r[2], r[3]), SketchPoint(r[0], r[3])], ceiling: 8, kind: "Bedroom")
+                }
+            }
+            return b
+        }
+        let b = bench(1)
+        XCTAssertEqual(b.check.cards.map(\.title), ["Nothing scanned here"])
+        XCTAssertEqual(b.check.cards[0].detail, "About 13.6' × 17.6', next to Bedroom 1 and Bedroom 3. Outside, or a room you missed?")
+        XCTAssertEqual(b.check.cards[0].picks.map(\.title), ["Scan it now", "Outside"])
+        XCTAssertEqual(b.check.stillNeeded, "Still needed: 1 answer")
+        b.say("Outside")
+        XCTAssertEqual([b.check.stillNeeded, b.checkArea], ["", "772.8"]); XCTAssertEqual(b.check.said.map(\.title), ["Outside: left out"])
+        XCTAssertEqual(bench(2).check.cards[0].picks.map(\.title), ["Scan it now", "Outside", "Open to below"])
+    }
+
     func testTownhomeWaitsForTheSharedWalls() {
         let b = upstairs(.townhome).say("Stairs down").say("Count it as finished")
         XCTAssertEqual(b.check.stillNeeded, "Still needed: the shared walls")
@@ -282,7 +303,9 @@ final class ScanSketchTests: XCTestCase {
         let b = SketchBench().scan(1, .detached)
         b.s.addRoom(ScannedRoom(outline: [SketchPoint(45, 0), SketchPoint(65, 0), SketchPoint(65, 21), SketchPoint(45, 21)], ceiling: 9, kind: "Garage"))
         b.s.addRoom(ScannedRoom(outline: [SketchPoint(27.44, 0), SketchPoint(39, 0), SketchPoint(39, 14.6), SketchPoint(27.44, 14.6)], ceiling: 9, lowest: 5.2, kind: "Bonus Room"))
-        b.say("Closet or wall").say("Nonstandard").place()
+        // the corner behind the bonus room has the house, the bonus room and the garage around it
+        XCTAssertEqual(b.check.cards.map(\.title), ["A space nobody scanned", "Nothing scanned here", "Bonus Room has a ceiling from 5.2' to 9'"])
+        b.say("Closet or wall").say("Outside").say("Nonstandard").place()
         let garage = b.doc.areas.first { $0.scope == .garage }!, g = b.s.scale()
         let inside = b.scene.dimensions.filter { SketchGeometry.inside(g.feet(CGPoint(x: $0.box.x, y: $0.box.y)), garage.points) }.map(\.text)
         XCTAssertFalse(inside.contains("15.5'"), "\(inside)")

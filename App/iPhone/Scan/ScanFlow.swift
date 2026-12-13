@@ -16,6 +16,10 @@ final class ScanFlow {
     private(set) var camera = Camera.starting
     private(set) var live = RoomPieces()
     private(set) var isClosed = false
+    /// Where the phone is and points. It stays from one room to the next.
+    private(set) var pose: ScanPose?
+    /// The small map stays big from room to room.
+    var mapIsBig = false
     private var advice = ""
     /// Why the scan stopped, when it stopped by itself.
     private(set) var note = ""
@@ -119,7 +123,10 @@ final class ScanFlow {
     private func hear(_ e: CameraEvent) {
         switch e {
         case .scanning: camera = .scanning
-        case .finding: camera = .finding
+        case .finding:
+            camera = .finding
+            pose = nil
+        case let .at(p): pose = p?.following(pose)
         case let .tip(t): advice = t
         case let .sees(p):
             live = p
@@ -161,6 +168,9 @@ final class ScanFlow {
         default: return live.saw.contains(.toilet) ? "Mirror: point at its frame, not into it." : "Now the walls you haven’t seen yet."
         }
     }
+
+    /// The saved rooms on the small map: not the one that is being scanned again.
+    var mapRooms: [[SketchPoint]] { rooms.filter { $0.id != saved }.map(\.outline) }
 
     var canFinish: Bool { camera == .scanning && !live.walls.isEmpty }
     func finishRoom() { if canFinish { camera = .working; eye?.finish() } }

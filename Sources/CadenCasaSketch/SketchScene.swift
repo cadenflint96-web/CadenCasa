@@ -102,8 +102,8 @@ public struct SketchScene: Sendable {
         let mine = doc.onLayer()
 
         // ----- shapes -----
-        living = mine.filter(\.isGLA).map { px($0.points) }
-        notLiving = mine.filter { $0.scope != nil && !$0.isGLA }.map { px($0.points) }
+        living = mine.filter { report.livingIDs.contains($0.id) }.map { px($0.points) }
+        notLiving = mine.filter { $0.scope != nil && !report.livingIDs.contains($0.id) }.map { px($0.points) }
         untyped = mine.filter { $0.scope == nil }.map { px($0.points) }
         if s.showOthers { otherFloors = doc.areas.filter { $0.layer != layer.id }.map { px($0.points) } }
         if let a = s.pickedArea {
