@@ -228,6 +228,52 @@ final class ScanRoughTests: XCTestCase {
         XCTAssertTrue(s.open[0].isAtEdge)
     }
 
+    /// A 10 × 30 wing on the left and on the right, and a room 13.6 wide between them at the back. Between the wings, 14.4 × 18
+    /// with the walls around it, is nothing. `back`: how deep the room in the middle is.
+    private func wings(_ back: Double = 12) -> [ScannedRoom] { [room(box(0, 0, 10, 30)), room(box(10.4, 30 - back, 24, 30)), room(box(24.4, 0, 34.4, 30))] }
+
+    func testAMissedRoomAtTheEdge() {
+        let s = shape(wings())
+        XCTAssertEqual(s.open.count, 1)
+        let g = s.open[0]
+        XCTAssertTrue(g.isWide && g.isAtEdge)
+        XCTAssertEqual(g.region.squareFeet, 259.2, accuracy: 1e-6) // 14.4 × 18
+        XCTAssertEqual([g.width, g.height].map(SketchFormat.length), ["13.6'", "17.6'"]) // less 0.4 for each wall next to it
+        XCTAssertEqual(Set(g.beside), [0, 1, 2])
+        // nothing is added by itself: 10 × 30 twice, 14.4 × 12 between them
+        XCTAssertEqual(s.squareFeet, 772.8, accuracy: 1e-6)
+        // the room that was missed: the whole 34.4 × 30, and nothing left to ask
+        let all = shape(wings() + [room(box(10.4, 0, 24, 17.6))])
+        XCTAssertTrue(all.open.isEmpty)
+        XCTAssertEqual(all.squareFeet, 1032, accuracy: 1e-6)
+        // turned any way, and crooked as a scan is
+        XCTAssertEqual(shape(wings().map { r in var r = r; r.outline = r.outline.map { ScanSquare.turned($0, 33) }; return r }).open.filter(\.isWide).count, 1)
+    }
+
+    /// A step in the front of the house and the corner of an L are no missed rooms.
+    func testWhatIsNotAMissedRoom() {
+        XCTAssertTrue(shape(wings(27)).open.isEmpty, "3 ft back")
+        XCTAssertEqual(shape(wings(25)).open.count, 1, "5 ft back")
+        XCTAssertTrue(shape(Array(wings().prefix(2))).open.isEmpty, "rooms on two sides only")
+    }
+
+    /// Outside is left out. Open to below belongs to the floor's outline and is cut out of it: 34.4 × 30 less 13.6 × 17.6.
+    func testAnswersAboutAWideSpace() {
+        func floor(_ rooms: [ScannedRoom], _ a: GapAnswer) -> (ScanShape, Double) {
+            let l = LevelScan(level: 2, home: .condo, wall: 0, rooms: rooms, answers: [a]), s = ScanShape(l)!
+            return (s, s.squareFeet(l))
+        }
+        let (out, feet) = floor(wings(), GapAnswer(spot: P(17, 9), answer: .outside, size: 259.2))
+        XCTAssertTrue(out.open.isEmpty); XCTAssertEqual(out.answered.map(\.answer), [.outside]); XCTAssertEqual(feet, 772.8, accuracy: 1e-6)
+        let (below, less) = floor(wings(), GapAnswer(spot: P(17, 9), answer: .open, size: 259.2))
+        XCTAssertTrue(below.open.isEmpty); XCTAssertEqual(less, 792.64, accuracy: 1e-6)
+        // an answer about a closet that was there, before a room was taken away: asked again, and not counted
+        for old in [GapAnswer(spot: P(17, 9), answer: .closet, size: 60), GapAnswer(spot: P(17, 9), answer: .closet), GapAnswer(spot: P(17, 9), answer: .outside, size: 60)] {
+            let (s, feet) = floor(wings(), old)
+            XCTAssertEqual(s.open.count, 1); XCTAssertEqual(feet, 772.8, accuracy: 1e-6)
+        }
+    }
+
     /// The whole made-up house, with every corner off by up to an inch and a half and the phone at any angle.
     func testAWobblyScanStaysOneNeatHouse() {
         var g = SeededNumbers(state: 7)

@@ -120,7 +120,7 @@ public struct ScanPlan: View {
             let b = box(o), size = "\(SketchFormat.length(b.w)) × \(SketchFormat.length(b.h))", name = check.names[i] == ScannedRoom.noLabel ? "" : check.names[i], r = check.scan.rooms[i]
             add(name, fits(size, o) && fits(name, o) ? size : "", o, room: i, isOpen: r.asksAboutCeiling && r.low == nil)
         }
-        for k in check.shape.open { add("Missed", "", k.outline, room: nil, isOpen: true) }
+        for k in check.shape.open { add(k.isWide ? "Missed?" : "Missed", "", k.outline, room: nil, isOpen: true) }
         for k in check.shape.answered where k.answer != .outside {
             let long = k.answer == .stairs ? "Stairs" : k.answer.title, short = k.answer == .stairs ? "Stairs" : k.answer == .closet ? "Counted" : "Open"
             add(fits(long, k.gap.outline) ? long : short, "", k.gap.outline, room: nil, isOpen: false)

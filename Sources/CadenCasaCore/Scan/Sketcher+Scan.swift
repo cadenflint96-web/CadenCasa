@@ -125,8 +125,8 @@ extension Sketcher {
             case .scan: break
             case let .answer(gap, answer):
                 guard check.shape.open.indices.contains(gap) else { return }
-                let p = check.shape.raw(check.shape.open[gap].middle)
-                s.answers.append(GapAnswer(spot: SketchPoint(G.r6(p.x), G.r6(p.y)), answer: answer))
+                let g = check.shape.open[gap], p = check.shape.raw(g.middle)
+                s.answers.append(GapAnswer(spot: SketchPoint(G.r6(p.x), G.r6(p.y)), answer: answer, size: ScanMath.tenth(g.region.squareFeet)))
             case let .ceiling(room, low): if s.rooms.indices.contains(room) { s.rooms[room].low = low }
             case let .takeBack(i): if s.answers.indices.contains(i) { s.answers.remove(at: i) }
             case let .takeBackCeiling(room): if s.rooms.indices.contains(room) { s.rooms[room].low = nil }

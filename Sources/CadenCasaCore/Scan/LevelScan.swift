@@ -121,10 +121,14 @@ public struct GapAnswer: Codable, Hashable, Sendable {
     /// A spot inside that space, where the scanner put it.
     public var spot: SketchPoint
     public var answer: Answer
+    /// How many square feet the space had. An answer is not about a space that got much bigger since, when a room next to it
+    /// was taken away. Nil for answers from before this was kept: those were only about narrow spaces.
+    public var size: Double?
 
-    public init(spot: SketchPoint, answer: Answer) {
+    public init(spot: SketchPoint, answer: Answer, size: Double? = nil) {
         self.spot = spot
         self.answer = answer
+        self.size = size
     }
 }
 
