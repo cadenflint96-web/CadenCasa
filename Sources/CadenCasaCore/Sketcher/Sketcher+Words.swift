@@ -148,6 +148,8 @@ extension Sketcher {
         case let .askType(id): askType(of: id)
         case let .area(id): show(area: id)
         case let .openOutline(i): showOpenOutline(layer: i)
+        // the camera belongs to the iPhone's own screens
+        case .scan: break
         }
     }
 }

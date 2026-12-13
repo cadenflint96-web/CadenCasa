@@ -166,6 +166,7 @@ extension Sketcher {
         askingCopy = false
         input = ""
         alone = true
+        tape = nil
         if let dimension { selectedDimension = dimension; return }
         if let wall { selectedSide = wall; return }
         let id = area(at: g.feet(p))

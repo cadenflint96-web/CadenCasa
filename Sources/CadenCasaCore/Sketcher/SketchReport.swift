@@ -39,11 +39,17 @@ public struct SketchReport: Sendable {
     }
 
     /// Where a warning takes you.
-    public enum Target: Hashable, Sendable { case askType(Int), area(Int), openOutline(layer: Int) }
+    public enum Target: Hashable, Sendable { case askType(Int), area(Int), openOutline(layer: Int), scan }
 
     public struct Warning: Identifiable, Hashable, Sendable {
         public var title: String, detail: String, target: Target
-        public var button: String { if case .askType = target { "Pick type" } else { "Show" } }
+        public var button: String {
+            switch target {
+            case .askType: "Pick type"
+            case .scan: "Carry on"
+            case .area, .openOutline: "Show"
+            }
+        }
         public var id: String { title + detail + "\(target)" }
     }
 
@@ -61,7 +67,7 @@ public struct SketchReport: Sendable {
         let floors = Dictionary(doc.layers.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         func row(_ a: SketchArea) -> Row {
             let what = a.scope?.isGraded == true ? a.finish?.title ?? "" : a.kind
-            return Row(area: a, detail: (floors[a.layer] ?? "") + (what.isEmpty || what == a.name ? "" : " · " + what), squareFeet: rel.net[a.id] ?? 0)
+            return Row(area: a, detail: (floors[a.layer] ?? "") + (what.isEmpty || what == a.name ? "" : " · " + what) + (a.scan == nil ? "" : " · scanned"), squareFeet: rel.net[a.id] ?? 0)
         }
         parts = Group.allCases.map { g in Part(group: g, rows: doc.areas.filter { Self.group(of: $0) == g }.map(row)) }
             .filter { !$0.rows.isEmpty || $0.group == .living }
@@ -88,6 +94,9 @@ public struct SketchReport: Sendable {
         }
         list += doc.openOutlines.map {
             Warning(title: "An outline on \($0.name) isn’t closed", detail: "It is not in any total until it closes.", target: .openOutline(layer: $0.layerIndex))
+        }
+        if let s = doc.scan {
+            list.append(Warning(title: "The scan of Level \(s.level) isn’t finished", detail: "\(s.roomCount) saved. It is in no total yet.", target: .scan))
         }
         warnings = list
     }

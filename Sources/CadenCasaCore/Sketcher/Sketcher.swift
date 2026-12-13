@@ -116,6 +116,8 @@ public struct Sketcher: Sendable {
     public var drag: Drag?
     /// A picked area moves alone, or with everything that touches it.
     public var alone = true
+    /// A length that was typed for a scanned wall.
+    var tape: Tape?
 
     // Labels
     public var armedLabel = "Bedroom"
@@ -156,6 +158,7 @@ public struct Sketcher: Sendable {
         placing = nil
         drag = nil
         alone = true
+        tape = nil
     }
 
     /// Every change to the sketch goes through here, so every change can be undone.
@@ -163,7 +166,18 @@ public struct Sketcher: Sendable {
         past = (past + [doc]).suffix(60)
         future = []
         doc = new
+        tape = nil
     }
+
+    /// The scan that is being made is the same in every step of the history, so undo can't lose a room.
+    mutating func setScan(_ scan: LevelScan?, home: HomeKind?, wall: Double?) {
+        func put(_ d: inout SketchDoc) { d.scan = scan; d.home = home; d.wall = wall }
+        put(&doc)
+        for i in past.indices { put(&past[i]) }
+        future = []
+    }
+
+    mutating func forgetHistory() { past = []; future = [] }
 
     mutating func edit(_ body: (inout SketchDoc) -> Void) {
         var d = doc
