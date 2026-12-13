@@ -485,6 +485,32 @@ final class SketchEditingTests: XCTestCase {
         XCTAssertEqual(notes(), ["An outline on Level 1 isn’t closed"])
     }
 
+    /// 4 x 5 beside 10 x 20, a wall pulled 0.1' away, then the big one deleted: its gap goes with it.
+    func testNoGapIsKeptForADeletedArea() {
+        let b = SketchBench()
+        b.house(10, 20)
+        let big = b.last.id
+        b.start(10, 0); b.wall(4, right); b.wall(5, up); b.wall(4, left); b.s.closeStraight(); b.answer(.garage, "Garage")
+        b.pick(wallOf: b.last.id) { a, c in a.x == 10 && c.x == 10 }
+        b.s.nudge(0.1)
+        XCTAssertEqual(b.doc.gapNotes.count, 1, "\(b.last.points)")
+        b.pick(area: big); b.s.deleteArea()
+        XCTAssertEqual(b.doc.gapNotes, [])
+        b.s.undo()
+        XCTAssertEqual(b.doc.gapNotes.count, 1)
+    }
+
+    /// A correction that would fold the open outline flat is still made: the outline just stays open.
+    func testALengthThatFoldsTheOutlineStaysOpen() {
+        let b = SketchBench()
+        b.wall(8, down); b.wall(4, up); b.wall(5, down); b.wall(8, up)
+        b.s.setMode(.modify)
+        b.s.selectedSide = .init(area: nil, wall: 3); b.type(9); b.s.enter()
+        XCTAssertEqual(b.doc.areas.count, 0)
+        XCTAssertEqual(b.chain.last, SketchPoint(0, 0))
+        XCTAssertNotNil(b.s.side)
+    }
+
     func testDeleteSaysWhatItDeleted() {
         let b = SketchBench(SketchDoc(), .mac)
         b.house(30, 20)

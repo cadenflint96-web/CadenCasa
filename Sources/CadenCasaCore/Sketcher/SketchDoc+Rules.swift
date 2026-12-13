@@ -142,7 +142,8 @@ extension SketchDoc {
     mutating func sweepGaps() {
         let open = Set(layers.flatMap { [$0.chain] + $0.parked }.compactMap { $0.reopened?.id })
         let real = Set(gaps().flatMap(\.notes))
-        gapNotes = gapNotes.filter { real.contains($0) || open.contains($0.stay) || open.contains($0.from) }
+        let there = open.union(areas.map(\.id))
+        gapNotes = gapNotes.filter { real.contains($0) || (open.contains($0.stay) || open.contains($0.from)) && there.isSuperset(of: [$0.stay, $0.from]) }
     }
 
     /// An area's outline changed: find the same wall again in the new one.

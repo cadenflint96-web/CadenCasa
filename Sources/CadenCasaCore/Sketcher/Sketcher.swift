@@ -427,7 +427,7 @@ public struct Sketcher: Sendable {
     /// A wall was changed. When that brings the open outline back to its own start, it is closed, the same as when it is drawn there.
     mutating func changeWall(_ new: SketchDoc, picked: Side?) {
         let p = new.layer.chain.points
-        if p.count >= 4, G.near(p[0], p[p.count - 1]) {
+        if p.count >= 4, G.near(p[0], p[p.count - 1]), G.withoutSpikes(Array(p.dropLast())).count >= 3 {
             selectedSide = nil
             return close(Array(p.dropLast()), in: new)
         }
