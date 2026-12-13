@@ -68,6 +68,8 @@ public struct ScannedRoom: Codable, Hashable, Sendable, Identifiable {
     public var kind: String
     /// Caden's answer about a ceiling under 7 ft.
     public var low: Low?
+    /// The longest stretch of the outline without a wall behind it, when it is more than a doorway.
+    public var unseen: Double?
 
     public static let garage = "Garage", noLabel = "No label"
 

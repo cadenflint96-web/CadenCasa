@@ -131,6 +131,7 @@ private struct RoomSheet: View {
                 .accessibilityElement(children: .combine)
             }
             if flow.isNew, !flow.note.isEmpty { amber(flow.note) }
+            if r.unseen != nil { amber(r.unseenNote) }
             if r.isTooLong { amber("Over 30′ long. The scanner is less exact there: scan it in two parts, or tape its walls.") }
             if r.isLow, flow.picked != ScannedRoom.garage { amber(r.lowNote) }
             AskBox("Label on the sketch", flow.roomWhy, open: flow.picked.isEmpty) {
@@ -230,6 +231,7 @@ private struct CheckPage: View {
                         .clipShape(.rect(cornerRadius: 14))
                         if check.scan.home == .townhome { shared(check) }
                         if !check.overlaps.isEmpty { warning(check.overlaps, "The overlap counts once. If a room is in the wrong place, tap it on the plan and scan it again or remove it.") }
+                        if !check.unseen.isEmpty { warning(check.unseen, "The scanner drew the outline straight across there. Fine where a room is open to the next one. If there is a wall, tap the room and scan it again.") }
                         if !check.apart.isEmpty {
                             warning(check.apart.map { "\($0): not next to the other rooms" }, "It goes in the sketch as an area of its own. If a room between them is missing, scan it first.")
                         }

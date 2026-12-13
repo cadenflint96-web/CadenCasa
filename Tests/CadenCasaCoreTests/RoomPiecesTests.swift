@@ -89,4 +89,41 @@ final class RoomPiecesTests: XCTestCase {
         XCTAssertTrue(room(33).isTooLong)
         XCTAssertFalse(SampleHouse.rooms(level: 1).contains(where: \.isTooLong))
     }
+
+    /// A 20 × 10 room: what the scanner draws straight across is pointed out, a doorway is not.
+    func testAnOutlineWithoutAWallIsPointedOut() {
+        let floor = [p(0, 0), p(20, 0), p(20, 10), p(0, 10)]
+        func room(_ walls: [Wall]) -> ScannedRoom { RoomPieces(walls: walls, floor: floor).room! }
+        let three = [wall(0, 0, 20, 0), wall(20, 0, 20, 10), wall(0, 10, 0, 0)]
+        // the whole far side, 20 ft
+        XCTAssertEqual(room(three).unseen, 20)
+        // seen from 0 to 5 and from 8.5 to 20: a doorway of 3.5 ft
+        XCTAssertNil(room(three + [wall(5, 10, 0, 10), wall(20, 10, 8.5, 10)]).unseen)
+        // seen from 0 to 5 and from 12.5 to 20: 7.5 ft is more than a doorway
+        XCTAssertEqual(room(three + [wall(5, 10, 0, 10), wall(20, 10, 12.5, 10)]).unseen, 7.5)
+        XCTAssertTrue(room(three + [wall(5, 10, 0, 10), wall(20, 10, 12.5, 10)]).unseenNote.hasPrefix("7.5' of this outline has no wall behind it."))
+        // every wall seen, with loose corners
+        XCTAssertNil(RoomPieces(walls: [wall(0.2, 0, 11.7, 0), wall(12, 9.8, 12, 0.3), wall(0, 0.1, 0, 10.2), wall(12.1, 10, 0.4, 10)]).room!.unseen)
+    }
+
+    /// The walls of a room with an open doorway never close, and it is done all the same.
+    func testARoomIsClosedWhenOnlyDoorwaysAreOpen() {
+        let floor = [p(0, 0), p(20, 0), p(20, 10), p(0, 10)], three = [wall(0, 0, 20, 0), wall(20, 0, 20, 10), wall(0, 10, 0, 0)]
+        XCTAssertTrue(RoomPieces(walls: three + [wall(20, 10, 0, 10)]).isClosed)
+        let door = RoomPieces(walls: three + [wall(5, 10, 0, 10), wall(20, 10, 8.5, 10)], floor: floor)
+        XCTAssertNil(door.loop)
+        XCTAssertTrue(door.isClosed)
+        XCTAssertFalse(RoomPieces(walls: three, floor: floor).isClosed)
+        XCTAssertFalse(RoomPieces(walls: [wall(0, 0, 20, 0)]).isClosed)
+    }
+
+    /// A job saved before this was noticed still opens.
+    func testARoomSavedEarlierOpens() throws {
+        var r = ScannedRoom(outline: [p(0, 0), p(20, 0), p(20, 10)], ceiling: 8)
+        let old = try JSONEncoder().encode(r)
+        XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("unseen"))
+        XCTAssertEqual(try JSONDecoder().decode(ScannedRoom.self, from: old), r)
+        r.unseen = 6.5
+        XCTAssertEqual(try JSONDecoder().decode(ScannedRoom.self, from: JSONEncoder().encode(r)).unseen, 6.5)
+    }
 }

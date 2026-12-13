@@ -33,6 +33,8 @@ public struct ScanCheck: Sendable {
     public var apart: [String] = []
     /// Rooms that lie on top of each other, one line for each two.
     public var overlaps: [String] = []
+    /// Rooms with a stretch of outline that was not measured, one line for each.
+    public var unseen: [String] = []
     /// What is still missing before it can go in the sketch.
     public var needs: [String] = []
     public var squareFeet: Double
@@ -60,8 +62,8 @@ public struct ScanCheck: Sendable {
         for (i, r) in scan.rooms.enumerated() where r.asksAboutCeiling && r.low == nil {
             let flat = r.lowest == nil || ScanMath.tenth(r.lowest!) == ScanMath.tenth(r.ceiling)
             cards.append(Card(title: flat ? "\(name(i)) has a \(F.length(r.ceiling)) ceiling" : "\(name(i)) has a ceiling from \(F.length(r.lowest!)) to \(F.length(r.ceiling))",
-                              detail: flat ? "Finished area needs 7′. A beam or a duct can also read low."
-                                  : "Finished area needs 7′, and a sloped ceiling has its own rule. A beam or a duct can also read low.",
+                              detail: flat ? "Finished area needs 7′. A beam, a duct or a half wall can also read low."
+                                  : "Finished area needs 7′, and a sloped ceiling has its own rule. A beam, a duct or a half wall can also read low.",
                               picks: [("Nonstandard", .ceiling(room: i, .nonstandard)), ("Count it as finished", .ceiling(room: i, .finished))]))
         }
         let open = cards.count
@@ -82,6 +84,7 @@ public struct ScanCheck: Sendable {
             let who = [o.a, o.b].map { names[$0] }
             return (who.contains(ScannedRoom.noLabel) ? "Two rooms overlap" : "\(who[0]) and \(who[1]) overlap") + " by \(F.area(o.squareFeet)) sq ft"
         }
+        unseen = scan.rooms.enumerated().compactMap { i, r in r.unseen.map { "\(name(i)): \(F.length($0)) without a wall" } }
         squareFeet = shape.squareFeet(scan)
         squareFeetNote = (needs.isEmpty ? "" : "so far, ")
             + (scan.rooms.contains(where: \.isGarage) ? "without the garage" : scan.home == .condo ? "measured inside" : "walls included")

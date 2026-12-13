@@ -119,7 +119,7 @@ final class ScanFlow {
         case let .tip(t): advice = t
         case let .sees(p):
             live = p
-            isClosed = p.loop != nil
+            isClosed = p.isClosed
         case let .finished(r, why):
             note = why
             guard let r else {
