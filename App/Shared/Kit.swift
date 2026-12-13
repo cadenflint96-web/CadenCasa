@@ -278,6 +278,16 @@ struct JobDetails: View {
                     #endif
                 }
             }
+            labeled("Declaration on the PDF, only if one applies") {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 8) {
+                        ForEach(Declaration.allCases, id: \.self) { d in
+                            Choice(title: d.title, on: job.job.declarations?.contains(d) == true, height: Metrics.field, size: 13) { library.edit(job.id) { $0.toggle(d) } }
+                        }
+                    }
+                    ForEach(job.job.declarations ?? [], id: \.self) { Text($0.text).type(12, .regular, Look.muted).fixedSize(horizontal: false, vertical: true) }
+                }
+            }
             labeled("Notes") {
                 TextField("", text: text(\.notes), prompt: .hint("Add a note"), axis: .vertical)
                     .lineLimit(3...10)

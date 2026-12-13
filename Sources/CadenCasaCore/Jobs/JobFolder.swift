@@ -6,7 +6,10 @@ public struct JobFolder: Sendable {
     public static let fileExtension = "cadencasa"
     /// Goes up whenever a job file gets something an older app would lose. An app never opens a file with a higher number,
     /// because saving it would throw away what it doesn't know. Files without a number are from before it existed.
-    public static let format = 1
+    /// 2: declarations for the PDF.
+    public static let format = 2
+    /// The lowest number that fits, so a job without anything new still opens in the app before this one.
+    static func format(of job: Job) -> Int { job.declarations == nil ? 1 : 2 }
 
     public struct Entry: Identifiable, Hashable, Sendable {
         public var job: Job
@@ -280,7 +283,7 @@ public struct JobFolder: Sendable {
         var job: Job
         func encode(to encoder: Encoder) throws {
             try job.encode(to: encoder)
-            try Number(format: JobFolder.format).encode(to: encoder)
+            try Number(format: JobFolder.format(of: job)).encode(to: encoder)
         }
     }
 

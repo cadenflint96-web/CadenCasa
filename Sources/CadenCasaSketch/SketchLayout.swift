@@ -13,7 +13,7 @@ public struct SketchLayout {
     public func pages(for job: Job, report: AreaReport? = nil) -> [SketchPage] {
         if let doc = job.sketch {
             let r = SketchReport(doc)
-            return pages(for: job, gla: ANSIRules.roundSquareFeet(r.gla), panels: panels(for: doc), rows: tableRows(for: doc, r))
+            return pages(for: job, gla: ANSIRules.roundSquareFeet(r.gla), panels: panels(for: doc, r), rows: tableRows(for: doc, r, job.declarations ?? []))
         }
         let report = report ?? AreaCalculator.report(for: job)
         return pages(for: job, gla: report.gla, panels: panels(for: job), rows: tableRows(for: report))
@@ -63,7 +63,7 @@ public struct SketchLayout {
     /// Just the drawing, no title or table. Used for on-screen previews.
     public func drawingPage(for job: Job, width: Double, height: Double, inset: Double = 8) -> SketchPage {
         SketchPage(width: width, height: height,
-                   elements: drawing(job.sketch.map { panels(for: $0) } ?? panels(for: job), in: (x: inset, y: inset, w: width - 2 * inset, h: height - 2 * inset)))
+                   elements: drawing(job.sketch.map { panels(for: $0, SketchReport($0)) } ?? panels(for: job), in: (x: inset, y: inset, w: width - 2 * inset, h: height - 2 * inset)))
     }
 
     // MARK: Drawing

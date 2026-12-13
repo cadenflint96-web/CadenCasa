@@ -47,7 +47,7 @@ struct SketchScreen: View {
                 .buttonStyle(Press()).accessibilityLabel("Back to the job").padding(.trailing, -4)
             VStack(alignment: .leading, spacing: 0) {
                 Text(job.job.street).type(14, .semibold).lineLimit(1)
-                Text(s.doc.labels.isEmpty ? "No rooms labeled yet" : s.doc.shortRoomCounts).type(12, .regular, Look.muted).lineLimit(1)
+                Text(store.report.shortRoomCounts).type(12, .regular, Look.muted).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)

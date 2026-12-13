@@ -105,7 +105,7 @@ final class SketchedPageTests: XCTestCase {
         // The sample house: 40 x 50 = 2000, less 8 x 10 at the top right and 10 x 8 at the bottom, less the 20 x 20 garage, plus the bay 16 = 1456
         XCTAssertTrue(texts.contains("GLA 1,456 sq ft (ANSI Z765-2021)"), "\(texts)")
         XCTAssertTrue(texts.contains("Garage") && texts.contains("400.0") && texts.contains("20.0 × 20.0 = 400.0"))
-        XCTAssertTrue(texts.contains("Bedroom 3") && texts.contains("Rooms: 3 bedrooms · 2.0 baths."))
+        XCTAssertTrue(texts.contains("Bedroom 3") && texts.contains("Rooms in the GLA: 3 bedrooms · 2.0 baths."))
         XCTAssertFalse(texts.contains("Flags"))
         if let dir = ProcessInfo.processInfo.environment["SKETCH_SAMPLE_DIR"] {
             try PDFRenderer.pdfData(for: job).write(to: URL(fileURLWithPath: dir).appendingPathComponent("sketched.pdf"))

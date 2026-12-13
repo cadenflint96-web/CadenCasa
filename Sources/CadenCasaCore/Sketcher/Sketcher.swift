@@ -462,12 +462,13 @@ public struct Sketcher: Sendable {
         for q in within { d.carve(a.id, q.points) }
         change(d)
         var q = Question(id: a.id, level: layer.level)
-        // only two guesses are made, and both still need Done
+        // only two guesses are made, and neither is an answer yet
         if first { q.scope = .above; q.finish = .finished }
         else if let host, layer.level >= 2, host.isGLA {
             q.scope = .misc
-            q.kind = SketchKind.openToBelow
-            q.why = "Offered because this box is inside an upper floor. Done confirms it, or pick something else."
+            q.why = "Inside an upper floor. Open to Below is only the part beyond the stairs: the stairs count on this floor, so leave them out of it."
+        } else if host == nil, d.standsApart(a) {
+            q.why = "It stands apart from the house, so it can’t be living area. A building of its own is an Outbuilding."
         }
         question = q
         sheet = .question

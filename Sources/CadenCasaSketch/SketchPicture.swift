@@ -22,8 +22,9 @@ public struct SketchPicture: View {
             func path(_ f: (SketchArea) -> Bool) -> Path {
                 Path { p in for a in all where f(a) { p.addLines(a.points.map(g.screen)); p.closeSubpath() } }
             }
-            let solid = StrokeStyle(lineWidth: lineWidth, lineJoin: .round)
-            for (p, color) in [(path(\.isGLA), Color.white), (path { $0.scope != nil && !$0.isGLA }, Look.g200)] {
+            let solid = StrokeStyle(lineWidth: lineWidth, lineJoin: .round), apart = doc.strays().apart
+            func living(_ a: SketchArea) -> Bool { a.isGLA && !apart.contains(a.id) }
+            for (p, color) in [(path(living), Color.white), (path { $0.scope != nil && !living($0) }, Look.g200)] {
                 c.fill(p, with: .color(color))
                 c.stroke(p, with: .color(Look.ink), style: solid)
             }
@@ -62,10 +63,11 @@ public struct SketchPicture: View {
 
 /// One area on its own, next to its row in the totals.
 public struct AreaPicture: View {
-    var area: SketchArea, cuts: [[SketchPoint]]
+    var area: SketchArea, cuts: [[SketchPoint]], isLiving: Bool
 
-    public init(_ area: SketchArea, cuts: [[SketchPoint]]) {
+    public init(_ area: SketchArea, cuts: [[SketchPoint]], isLiving: Bool) {
         self.area = area
+        self.isLiving = isLiving
         self.cuts = cuts
     }
 
@@ -73,7 +75,7 @@ public struct AreaPicture: View {
         Canvas { c, size in
             guard let g = SketchScale(fitting: area.points, in: size, padding: 3) else { return }
             func path(_ o: [[SketchPoint]]) -> Path { Path { p in for k in o { p.addLines(k.map(g.screen)); p.closeSubpath() } } }
-            c.fill(path([area.points]), with: .color(area.isGLA ? .white : Look.g100))
+            c.fill(path([area.points]), with: .color(isLiving ? .white : Look.g100))
             c.stroke(path([area.points]), with: .color(Look.ink), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
             c.fill(path(cuts), with: .color(.white))
             c.stroke(path(cuts), with: .color(Look.subtle), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))

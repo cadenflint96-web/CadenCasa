@@ -263,8 +263,9 @@ struct JobScreen: View {
                 Text(SketchFormat.area(sketch.report.gla)).type(24, .semibold).monospacedDigit()
                 Text("sq ft GLA").type(14, .regular, Look.muted)
                 Spacer()
-                Text(sketch.s.doc.roomCounts).type(12, .regular, Look.muted)
+                Text(sketch.report.roomCounts).type(12, .regular, Look.muted)
             }
+            if !sketch.report.otherRoomCounts.isEmpty { Text(sketch.report.otherRoomCounts).type(12, .regular, Look.muted).fixedSize(horizontal: false, vertical: true) }
             VStack(spacing: 0) {
                 ForEach(sketch.report.parts.flatMap(\.rows)) { r in
                     Hairline()

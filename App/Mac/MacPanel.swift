@@ -22,7 +22,7 @@ struct MacPanel: View {
                     }
                 }
                 Spacer()
-                Text(s.doc.roomCounts).type(12, .regular, Look.muted).lineLimit(1).padding(.bottom, 5)
+                Text(store.report.roomCounts).type(12, .regular, Look.muted).lineLimit(1).padding(.bottom, 5)
             }
             .padding(.horizontal, 20).padding(.bottom, 9)
             .frame(height: 72, alignment: .bottom)
@@ -85,7 +85,7 @@ struct MacPanel: View {
                     let on = store.s.selectedArea == row.area.id
                     Button { store.run { $0.show(area: row.area.id) } } label: {
                         HStack(spacing: 10) {
-                            AreaPicture(row.area, cuts: doc.cuts(in: row.area)).frame(width: 36, height: 36)
+                            AreaPicture(row.area, cuts: doc.cuts(in: row.area), isLiving: part.group == .living).frame(width: 36, height: 36)
                             VStack(alignment: .leading, spacing: 0) { Text(row.area.name).type(14).lineLimit(1); Text(row.detail).type(12, .regular, Look.muted).lineLimit(1) }
                             Spacer(minLength: 0)
                             Text(SketchFormat.area(row.squareFeet)).type(14).monospacedDigit()
@@ -97,6 +97,10 @@ struct MacPanel: View {
                     .buttonStyle(Press())
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
+            }
+            if !store.report.otherRoomCounts.isEmpty {
+                Text(store.report.otherRoomCounts).type(12, .regular, Look.muted).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16).padding(.vertical, 10).overlay(alignment: .top) { Hairline() }
             }
         }
         .clipShape(.rect(cornerRadius: 14))

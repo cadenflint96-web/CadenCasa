@@ -105,8 +105,9 @@ struct TotalsSheet: View {
                         }
                     }
                     Spacer()
-                    Text(doc.roomCounts).type(12, .regular, Look.muted).padding(.bottom, 6)
+                    Text(r.roomCounts).type(12, .regular, Look.muted).padding(.bottom, 6)
                 }
+                if !r.otherRoomCounts.isEmpty { Text(r.otherRoomCounts).type(12, .regular, Look.muted).fixedSize(horizontal: false, vertical: true) }
                 ForEach(r.parts.filter { !$0.rows.isEmpty }) { part in
                     VStack(spacing: 0) {
                         if part.group != .living {
@@ -123,7 +124,7 @@ struct TotalsSheet: View {
                         ForEach(part.rows) { row in
                             if part.group != .living || row.id != part.rows.first?.id { Hairline() }
                             HStack(spacing: 12) {
-                                AreaPicture(row.area, cuts: doc.cuts(in: row.area)).frame(width: 40, height: 40)
+                                AreaPicture(row.area, cuts: doc.cuts(in: row.area), isLiving: part.group == .living).frame(width: 40, height: 40)
                                 VStack(alignment: .leading, spacing: 0) { Text(row.area.name).type(14); Text(row.detail).type(12, .regular, Look.muted) }
                                 Spacer()
                                 Text(SketchFormat.area(row.squareFeet)).type(14).monospacedDigit()
