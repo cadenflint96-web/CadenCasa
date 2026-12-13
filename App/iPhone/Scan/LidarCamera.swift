@@ -9,7 +9,8 @@ import UIKit
 /// Apple's room scanner (RoomPlan) finds and measures the walls. The picture, and the LiDAR depth the net is woven from, come
 /// from ARKit underneath, which both share. All rooms of a scan share one AR session, so they come out in their right places.
 ///
-/// ARKit could make a net itself, but the room scanner turns that off when it starts (seen on Caden's iPhone, iOS 27.3).
+/// The room scanner starts ARKit with settings of its own, without ARKit's net and without the depth (seen on Caden's iPhone,
+/// iOS 27.3). So the depth is asked for again once it runs, and until it comes the net is woven from what the scanner found.
 final class LidarCamera: RoomCamera {
     static var isSupported: Bool { RoomCaptureSession.isSupported }
 
@@ -26,8 +27,13 @@ final class LidarCamera: RoomCamera {
     private var watch: Task<Void, Never>?
     private var away: (any NSObjectProtocol)?
     private var eyes: Task<Void, Never>?
-    /// For the note in the scan's folder: pictures looked at, and how many came without depth.
-    private var seen = 0, blind = 0
+    /// What the scanner has found in this room so far.
+    private var found: FoundRoom?
+    /// Pictures in a row that came without depth, and whether asking for it makes sense at all.
+    private var dark = 0, mayAsk = ARWorldTrackingConfiguration.supportsFrameSemantics(.sceneDepth), asked = 0.0
+    /// For the note in the scan's folder: looks the net got from the LiDAR and from what was found, and what happened when.
+    private var fromLidar = 0, fromFound = 0, log: [String] = []
+    private let born = ProcessInfo.processInfo.systemUptime
 
     init(scan: UUID, hasRooms: Bool) {
         memory = ScanMemory(scan)
@@ -116,16 +122,55 @@ final class LidarCamera: RoomCamera {
                 // where the phone isn't sure of its place, the net would end up beside the walls
                 guard self.doing == .scanning, let f = self.ar.currentFrame, f.timestamp != last, case .normal = f.camera.trackingState else { continue }
                 last = f.timestamp
-                self.seen += 1
-                if let look = DepthLook(f) { self.net.add(look) } else { self.blind += 1 }
+                self.look(at: f)
             }
         }
     }
 
-    /// Whether the net worked, for when it can't be seen: next to the measurements, on this iPhone only.
+    private func look(at f: ARFrame) {
+        if let look = DepthLook(f) {
+            if dark > 0 || fromLidar == 0 { jot("depth is there, after \(dark) pictures without") }
+            dark = 0
+            fromLidar += 1
+            return net.add { look }
+        }
+        dark += 1
+        askForDepth()
+        guard let found else { return }
+        fromFound += 1
+        // a small picture is enough: its dots are closer together than the mesh of the net
+        let k = f.camera.intrinsics, w = 160, s = Float(w) / Float(f.camera.imageResolution.width), h = Int(Float(f.camera.imageResolution.height) * s), place = f.camera.transform
+        net.add { found.look(width: w, height: h, focal: [k.columns.0.x * s, k.columns.1.y * s], middle: [(k.columns.2.x + 0.5) * s - 0.5, (k.columns.2.y + 0.5) * s - 0.5], place: place) }
+    }
+
+    /// Apple's own scan view gets the depth while the room scanner runs, so the two go together. Everything else stays the way
+    /// the scanner set it. Asked twice, because the scanner may still have been starting the first time.
+    private func askForDepth() {
+        if dark == 80, mayAsk { mayAsk = false; jot("no depth, gave up: \(now)") }
+        guard mayAsk, dark == 8 || dark == 40, let c = ar.configuration?.copy() as? ARWorldTrackingConfiguration else { return }
+        jot("no depth: \(now)")
+        c.frameSemantics.insert(.sceneDepth)
+        // it already found its place and must not look for it again
+        c.initialWorldMap = nil
+        asked = ProcessInfo.processInfo.systemUptime
+        ar.run(c)
+        jot("asked for depth: \(now)")
+    }
+
+    /// ARKit's settings at this moment, for the note.
+    private var now: String {
+        guard let c = ar.configuration else { return "no settings" }
+        return "\(type(of: c)), semantics \(c.frameSemantics.rawValue), mesh \((c as? ARWorldTrackingConfiguration)?.sceneReconstruction.rawValue ?? 0), \(c.videoFormat.imageResolution), \(c.videoFormat.framesPerSecond) a second"
+    }
+
+    /// Writes down whether the net works, for when it can't be seen: next to the measurements, on this iPhone only.
+    private func jot(_ t: String) {
+        log.append(String(format: "%.1f ", ProcessInfo.processInfo.systemUptime - born) + t)
+        try? memory.write(Data((log.joined(separator: "\n") + "\n").utf8), to: "net.txt")
+    }
+
     private func noteNet() {
-        let t = "pictures: \(seen), without depth: \(blind), woven: \(net.looks), pieces: \(net.count), slowest: \(net.slowest)\n"
-        try? memory.write(Data(t.utf8), to: "net.txt")
+        jot("room done. Looks from the LiDAR: \(fromLidar), from what was found: \(fromFound), woven: \(net.looks), pieces: \(net.count), slowest: \(net.slowest), walls found: \(found?.walls.count ?? 0)")
     }
 
     // MARK: Going on after a break
@@ -164,7 +209,10 @@ final class LidarCamera: RoomCamera {
         c.isCoachingEnabled = false
         knowsPlace = true
         doing = .scanning
+        found = nil
+        dark = 0
         capture.run(configuration: c)
+        jot("room started: \(now)")
         net.outline([])
         onEvent?(.scanning)
         openEyes()
@@ -197,14 +245,20 @@ final class LidarCamera: RoomCamera {
 
     private func hear(_ e: Ears.Word) {
         switch e {
-        case let .sees(pieces, faces):
+        case let .sees(pieces, faces, room):
             guard doing == .scanning else { break }
+            found = room
             net.outline(faces)
             onEvent?(.sees(pieces))
         case let .tip(t): if doing == .scanning { onEvent?(.tip(t)) }
         case let .ended(data, error):
             switch doing {
             case .finishing: build(data, note: "")
+            case .scanning where error != nil && mayAsk && ProcessInfo.processInfo.systemUptime - asked < 5:
+                // it did not take the new settings: the room matters more than the net
+                mayAsk = false
+                jot("the scanner stopped after asking for depth: \(error.map(String.init(describing:)) ?? "")")
+                run()
             case .scanning:
                 // it stopped by itself: what it has may still be a whole room
                 doing = .finishing
@@ -261,7 +315,7 @@ private struct Kept<T>: @unchecked Sendable {
 
 /// Listens to the scanner, which calls from any thread, and passes it on to the main one.
 private final class Ears: RoomCaptureSessionDelegate, @unchecked Sendable {
-    enum Word: Sendable { case sees(RoomPieces, [[SIMD3<Float>]]), tip(String), ended(CapturedRoomData, (any Error)?) }
+    enum Word: Sendable { case sees(RoomPieces, [[SIMD3<Float>]], FoundRoom), tip(String), ended(CapturedRoomData, (any Error)?) }
 
     @MainActor var heard: ((Word) -> Void)?
 
@@ -270,7 +324,7 @@ private final class Ears: RoomCaptureSessionDelegate, @unchecked Sendable {
     private func say(_ w: Word) { DispatchQueue.main.async { MainActor.assumeIsolated { self.heard?(w) } } }
 
     func captureSession(_ session: RoomCaptureSession, didUpdate room: CapturedRoom) {
-        say(.sees(RoomPieces(room), (room.walls + room.doors + room.windows + room.openings).map(\.corners)))
+        say(.sees(RoomPieces(room), (room.walls + room.doors + room.windows + room.openings).map(\.corners), FoundRoom(room)))
     }
     func captureSession(_ session: RoomCaptureSession, didEndWith data: CapturedRoomData, error: (any Error)?) { say(.ended(data, error)) }
 
@@ -290,7 +344,7 @@ private final class Ears: RoomCaptureSessionDelegate, @unchecked Sendable {
 
 private extension DepthLook {
     init?(_ f: ARFrame) {
-        guard let d = f.sceneDepth ?? f.smoothedSceneDepth, let sure = d.confidenceMap, CVPixelBufferGetPixelFormatType(d.depthMap) == kCVPixelFormatType_DepthFloat32 else { return nil }
+        guard let d = f.sceneDepth ?? f.smoothedSceneDepth, CVPixelBufferGetPixelFormatType(d.depthMap) == kCVPixelFormatType_DepthFloat32 else { return nil }
         func rows<T>(_ b: CVPixelBuffer, _: T.Type) -> [T] {
             CVPixelBufferLockBaseAddress(b, .readOnly)
             defer { CVPixelBufferUnlockBaseAddress(b, .readOnly) }
@@ -298,9 +352,20 @@ private extension DepthLook {
             let w = CVPixelBufferGetWidth(b), row = CVPixelBufferGetBytesPerRow(b)
             return (0..<CVPixelBufferGetHeight(b)).flatMap { UnsafeBufferPointer(start: (base + $0 * row).assumingMemoryBound(to: T.self), count: w) }
         }
-        let w = CVPixelBufferGetWidth(d.depthMap), k = f.camera.intrinsics, s = Float(w) / Float(f.camera.imageResolution.width)
-        self.init(width: w, height: CVPixelBufferGetHeight(d.depthMap), meters: rows(d.depthMap, Float.self), trust: rows(sure, UInt8.self),
+        let w = CVPixelBufferGetWidth(d.depthMap), k = f.camera.intrinsics, s = Float(w) / Float(f.camera.imageResolution.width), meters = rows(d.depthMap, Float.self)
+        // without word on how sure it is, every dot is taken as fair
+        let trust = d.confidenceMap.map { rows($0, UInt8.self) } ?? Array(repeating: 1, count: meters.count)
+        self.init(width: w, height: CVPixelBufferGetHeight(d.depthMap), meters: meters, trust: trust,
                   focal: [k.columns.0.x * s, k.columns.1.y * s], middle: [(k.columns.2.x + 0.5) * s - 0.5, (k.columns.2.y + 0.5) * s - 0.5], place: f.camera.transform)
+    }
+}
+
+private extension FoundRoom {
+    init(_ r: CapturedRoom) {
+        func box(_ s: CapturedRoom.Surface) -> Box { Box(place: s.transform, size: [s.dimensions.x, s.dimensions.y, 0]) }
+        let open = r.doors.filter { if case .door(isOpen: true) = $0.category { true } else { false } }
+        self.init(walls: r.walls.map(box), holes: (r.openings + open).map(box), things: r.objects.map { Box(place: $0.transform, size: $0.dimensions) })
+        if r.floors.isEmpty { things += [Box(floorUnder: r.walls.flatMap(\.corners))].compactMap { $0 } } else { things += r.floors.map(box) }
     }
 }
 

@@ -19,8 +19,8 @@ import UIKit
 
     init() { node.addChildNode(walls) }
 
-    /// Adds one look of the LiDAR. A look that comes while the last one is still being woven in is skipped.
-    func add(_ look: DepthLook) {
+    /// Adds one look. A look that comes while the last one is still being woven in is skipped.
+    func add(_ look: @escaping @Sendable () -> DepthLook) {
         guard !isWeaving else { return }
         isWeaving = true
         let w = weaver
@@ -120,6 +120,6 @@ import UIKit
 /// Weaves away from the main thread, one look at a time.
 private actor Weaver {
     private var net = SurfaceNet()
-    func add(_ l: DepthLook) -> [SurfaceNet.Piece] { net.add(l); return net.changes() }
+    func add(_ look: @Sendable () -> DepthLook) -> [SurfaceNet.Piece] { net.add(look()); return net.changes() }
 }
 #endif
