@@ -11,7 +11,7 @@ Work so far was done in a cloud session without a Mac. Moving to a local Claude 
 | 3. Editor (phone, Mac polish, iCloud sync) | Not started beyond basic Form-based screens. |
 | 4. AI cleanup (Claude API) | Not started. `AILabelSuggestion` placeholder exists in the model. |
 | 5. Mixed levels and QA (alignment, scan vs tape) | Not started. `LevelAlignment` exists in the model (visual only). |
-| 6. Sketch page design | Drawing screen: clickable mockup under way (`docs/SKETCH-DESIGN.md`), combining TOTAL and Aivre. Caden approved the 20-item list on 2026-12-12 ("Round 3"); mockup 3 adds his feedback on mockup 2 ("Round 4": the garage becomes its own space, areas move alone, dot jump, 45° arrows, gap warning). Mockup 4 puts it all in the style of his Order Desk app and adds a jobs list and a job page ("Round 5"); it waits for his next look. PDF page: waiting on Caden's section 12 decisions. |
+| 6. Sketch page design | Drawing screen: clickable mockup under way (`docs/SKETCH-DESIGN.md`), combining TOTAL and Aivre. Caden approved the 20-item list on 2026-12-12 ("Round 3"); mockup 3 adds his feedback on mockup 2 ("Round 4": the garage becomes its own space, areas move alone, dot jump, 45° arrows, gap warning). Mockup 4 puts it all in the style of his Order Desk app and adds a jobs list and a job page ("Round 5"). Mockup 5 adds the Mac window with its keyboard and mouse ("Round 6"); it waits for his next look. PDF page: waiting on Caden's section 12 decisions. |
 | 7. Bluetooth laser input | Later. |
 
 ## What's done

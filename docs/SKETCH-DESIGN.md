@@ -322,7 +322,59 @@ Changed from what Caden approved earlier, told to him but not answered yet:
 - The save button in that box says **Done** and stays blue. While something is missing it does nothing, and the line
   beside it says what is still needed.
 
-Not part of this round: the PDF page, the LiDAR scan, the Mac layout.
+Not part of this round: the PDF page, the LiDAR scan, the Mac layout (Round 6).
+
+### Round 6: the Mac window (2026-12-12)
+
+Caden picked "Mac layout" as the next thing to design. Published as mockup 5: same link, a second screen called
+"CadenCasa (Mac)" beside the iPhone one. **Waiting for Caden's reaction.** Same drawing rules and the same math as the
+phone; only the layout, the keyboard and the mouse are different.
+
+Layout, modelled on Order Desk's Map page. One window, no separate pages:
+- **Left:** the jobs, with a blue New Job button and a search box. Opens to 248, closes to 64 (pictures only, ⌘\).
+- **Middle:** the sketch, as large as it fits. Tools top left, levels top right, zoom bottom right, list of keys bottom
+  left. One bar along the bottom shows the typed number, what to do next, the feet left to the start, Close and Return.
+- **Right (336):** living area always on top; then the selected wall or area with its buttons; then warnings, the areas
+  and the job details. "What is this area?" and the labels open here too, so nothing covers the sketch.
+
+Keyboard:
+
+| Keys | What they do |
+|---|---|
+| 30 → Return | a 30' wall to the right |
+| → alone | dot jump |
+| ↑ and → together | 45° |
+| 10 A, then an arrow | another angle: the arrow picks the turn that leans its way; F flips it (30° to 150°) |
+| 10 ↓ 9 ← Return | one angled wall from two taped legs |
+| Space | Close, when one straight wall is left |
+| Return with nothing typed | cursor and back |
+| D M C L | Draw, Modify, Cursor, Labels |
+| Tab, Shift Tab | next or previous wall or area in Modify |
+| T, R, H, ⌘C, Delete, Esc | type, turn 45°, hide the number, copy, delete, let go |
+| ⌘Z, ⇧⌘Z, ⌘0, ⌘K, ⌘E, ? | undo, redo, fit, find a job, export, list of keys |
+| In "What is this area?" | a number answers the first open question, a letter picks the kind (G = Garage), Return saves |
+
+Mouse:
+- Clicking a wall or an area selects it, even from Draw when nothing is started. A click near a red dot still aims a wall.
+- A selected wall or area can be dragged. Dragging anywhere else moves the view. On the phone that drag is a swipe, which
+  works as an arrow; on the Mac it never draws.
+- Clicks on the sketch do nothing while "What is this area?" is open. Picking another tool leaves the area with no type.
+
+Mac choices Caden has not confirmed:
+- One window instead of jobs, job page and sketch.
+- Space for Close, two arrows together for 45°, number keys in the question.
+- Clicking a wall switches to Modify by itself.
+
+New on both the phone and the Mac, also not confirmed:
+- **An outline left open gets an amber note** ("An outline on Level 1 isn't closed. It is not in any total until it
+  closes.") and counts in "1 to check". Before this it dropped out of the living area without a word. It is not shown for
+  the outline being drawn right now.
+
+Checks: the phone's 185 cases pass on both. The same 4 fail on the Mac page only because it says "Return" where the test
+expects "enter". Drawn by keyboard and mouse in a browser, not on a real Mac app. In a browser ⌘N belongs to the browser;
+the real app can use it for New Job.
+
+Not designed yet: the PDF page and the LiDAR scan.
 
 ## Still to get from Caden
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
