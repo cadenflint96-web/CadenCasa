@@ -4,7 +4,7 @@ import Foundation
 public enum SketchFormat {
     /// 13.5' or 20'
     public static func length(_ v: Double) -> String {
-        let r = SketchGeometry.round0((v + 1e-6) * 10) / 10
+        let r = SketchGeometry.round0((v + 1e-5) * 10) / 10
         return plain(r) + "'"
     }
 

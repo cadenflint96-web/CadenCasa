@@ -25,7 +25,10 @@ extension Sketcher {
         case .delete:
             if mode == .labels { deleteLabel() }
             else if angleOpen || !input.isEmpty || waiting != nil { press(.delete) }
-            else if selectedArea != nil { deleteArea() }
+            else if let a = doc.area(selectedArea) {
+                deleteArea()
+                flash("\(a.name.isEmpty ? "The area" : a.name) is deleted. Undo brings it back.")
+            }
         case .enter: if mode != .labels { enter() }
         case .escape: letGo()
         case let .tab(back): return step(back ? -1 : 1)
@@ -37,6 +40,12 @@ extension Sketcher {
         if c.isASCII, c.isNumber || c == "." {
             if mode == .labels { return false }
             press(c == "." ? .point : .digit(String(c)))
+            return true
+        }
+        if mode != .labels, !angleOpen, !input.isEmpty, "'\"’”′″-, ".contains(c) {
+            // kept in the number, so 12'6 is no number at all and can't turn into 126'
+            if input.count < 6 { input.append(c) }
+            flash("Type feet with a decimal: 12.5 for 12' 6″")
             return true
         }
         switch c.lowercased() {
@@ -109,6 +118,7 @@ extension Sketcher {
         guard mode == .modify, placing == nil else { return false }
         if let s = selectedSide, let pts = Self.points(doc, s) {
             let n = pts.count - (s.area == nil ? 1 : 0)
+            guard n > 0 else { selectedSide = nil; return false }
             selectedSide = Side(area: s.area, wall: (s.wall + d + n) % n)
             input = ""
             return true

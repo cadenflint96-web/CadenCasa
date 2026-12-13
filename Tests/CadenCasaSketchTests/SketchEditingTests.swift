@@ -310,4 +310,232 @@ final class SketchEditingTests: XCTestCase {
             b.house(30, 20); b.start(25, 5); b.wall(10, right); b.wall(6, up); b.wall(10, left); b.wall(6, down); b.answer(.porch, "Deck"); check("partly inside", b)
         }
     }
+
+    // MARK: From the audit
+
+    /// 29' typed instead of 30'. With the length fixed the last wall ends on the first corner, so the outline is closed.
+    func testAFixedLengthThatMeetsTheStartCloses() {
+        let b = SketchBench()
+        b.wall(30, right); b.wall(20, up); b.wall(29, left); b.wall(20, down)
+        XCTAssertEqual(b.doc.areas.count, 0)
+        b.s.setMode(.modify)
+        b.s.selectedSide = .init(area: nil, wall: 2)
+        b.type(30); b.s.enter()
+        XCTAssertEqual(b.doc.areas.count, 1)
+        XCTAssertFalse(b.doc.layer.chain.isOpen)
+        b.s.saveAnswer()
+        XCTAssertEqual(b.gla, "600.0")                       // 30 x 20
+        XCTAssertEqual(b.dims, ["20'", "20'", "30'", "30'"])
+        // the next outline has nothing to do with it
+        b.start(0, 0); b.wall(10, right); b.wall(10, up); b.wall(10, left); b.wall(10, down); b.answer(.garage, "Garage")
+        XCTAssertEqual(b.gla, "500.0")                       // 600 less a 10 x 10 garage
+        // one step back is one step back
+        b.s.undo(); b.s.undo(); b.s.undo()
+        while b.doc.areas.count > 0 { b.s.undo() }
+        XCTAssertEqual(b.chain.count, 5)
+    }
+
+    /// An area that was opened by a new length: with the wall across from it fixed, the dotted line is the missing wall, and it is
+    /// the same area again.
+    func testFixingTheOppositeWallLeavesOneWallToTheSameArea() {
+        let b = SketchBench()
+        b.house(30, 20)
+        let id = b.last.id
+        b.pick(wallOf: id, flat(0)); b.type(28); b.s.enter()
+        XCTAssertEqual(b.doc.areas.count, 0)
+        b.s.selectedSide = .init(area: nil, wall: 2)
+        b.type(28); b.s.enter()
+        b.s.pick(.draw)
+        near(b.s.straightClose ?? 0, 20)
+        b.s.closeStraight()
+        XCTAssertEqual(b.doc.areas.map(\.id), [id])
+        XCTAssertEqual(b.last.name, "First Floor")
+        XCTAssertEqual(b.gla, "560.0")                       // 28 x 20
+    }
+
+    /// Pushing a wall of an open outline back to its start closes it, too: 32' typed instead of 30', then the last wall 2' over.
+    func testPushingAnOpenWallToTheStartCloses() {
+        let b = SketchBench()
+        b.wall(30, right); b.wall(20, up); b.wall(32, left); b.wall(20, down)
+        b.s.setMode(.modify)
+        b.s.selectedSide = .init(area: nil, wall: 3)
+        b.leg(2, right)
+        XCTAssertEqual(b.doc.areas.count, 1)
+        b.s.saveAnswer()
+        XCTAssertEqual(b.gla, "600.0")
+    }
+
+    /// A type picked for another floor: the wall that waited upstairs must not be drawn downstairs.
+    func testPickTypeOnAnotherFloorLeavesTheWorkBehind() {
+        let b = SketchBench(.sample)
+        b.s.addLayer()
+        XCTAssertEqual(b.doc.layerIndex, 1)
+        b.start(50, 0); b.wall(9, right); b.leg(12, up)
+        XCTAssertEqual(b.waiting, "12'")
+        b.s.askType(of: 2)
+        XCTAssertEqual(b.doc.layerIndex, 0)
+        XCTAssertNil(b.s.waiting)
+        b.s.saveAnswer()
+        let before = b.doc
+        b.s.enter()
+        XCTAssertEqual(b.doc, before)
+        XCTAssertEqual(b.doc.layers[1].chain.points.count, 2)     // upstairs waits as it was
+    }
+
+    func testTabWithNothingToStepTo() {
+        let b = SketchBench(.sample, .mac)
+        b.s.setMode(.modify)
+        b.s.selectedSide = .init(area: nil, wall: 0)              // the outline it belonged to is gone
+        XCTAssertFalse(b.s.key(.tab(back: false)) && b.s.selectedSide != nil)
+    }
+
+    /// 12'6, 12 6, 12-6 and 1,200 must not become 126' and 1200'.
+    func testFeetAndInchesAreNotReadAsOneNumber() {
+        for t in ["12'6", "12 6", "12-6", "12\"6", "1,200"] {
+            let b = SketchBench(SketchDoc(), .mac)
+            for c in t { _ = b.s.key(.character(c)) }
+            XCTAssertTrue(b.s.toast.contains("12.5"), t)
+            b.s.arrow(right); b.s.enter()
+            XCTAssertEqual(b.chain.count, 1, t)
+            XCTAssertNil(b.waiting, t)
+        }
+        // a space closes the outline, but not while a number is typed
+        let b = SketchBench(SketchDoc(), .mac)
+        b.wall(30, right); b.wall(20, up); b.wall(30, left)
+        for c in "12 " { _ = b.s.key(.character(c)) }
+        XCTAssertEqual(b.doc.areas.count, 0)
+        b.s.key(.escape); _ = b.s.key(.character(" "))
+        XCTAssertEqual(b.doc.areas.count, 1)
+    }
+
+    /// 2 typed, then a swipe down that starts on the picked wall: 2 feet, not as far as the finger went.
+    func testASwipeThatStartsOnTheWallUsesTheTypedNumber() {
+        let b = SketchBench()
+        b.house(30, 20)
+        b.pick(wallOf: b.last.id, flat(0)); b.type(2)
+        let p = b.s.scale().screen(SketchPoint(15, 0))
+        b.s.touchDown(1, at: p)
+        for y in [20.0, 40, 60] { b.s.touchMoved(1, to: CGPoint(x: p.x, y: p.y + y)) }
+        b.s.touchUp(1, at: CGPoint(x: p.x, y: p.y + 60), time: 9)
+        XCTAssertEqual(b.gla, "660.0")                       // 30 x 22
+        XCTAssertEqual(b.s.input, "")
+    }
+
+    /// The Mac drags with the mouse even with a number typed. That number doesn't stay behind for the next Return.
+    func testADragDropsTheTypedNumber() {
+        let b = SketchBench(.sample, .mac)
+        b.pick(wallOf: 2, flat(0)); b.type(2)
+        b.drag(from: SketchPoint(10, 0), by: 0, -3)
+        XCTAssertEqual(b.s.input, "")
+        near(b.net(2), 460)                                  // 20 x 23
+    }
+
+    /// 32' and 2' back is one 30' wall.
+    func testAWallThatDoublesBackIsOneWall() {
+        let b = SketchBench()
+        b.wall(30, right); b.wall(20, up); b.wall(32, left); b.wall(2, right); b.s.closeStraight(); b.s.saveAnswer()
+        XCTAssertEqual(b.gla, "600.0")
+        XCTAssertEqual(b.dims, ["20'", "20'", "30'", "30'"])
+        // and one that was opened by a new length: 28' along the bottom, then 2' back along the top
+        let c = SketchBench()
+        c.house(30, 20)
+        c.pick(wallOf: c.last.id, flat(0)); c.type(28); c.s.enter(); c.s.pick(.draw)
+        c.wall(2, right); c.s.closeStraight()
+        XCTAssertEqual(c.gla, "560.0")
+        XCTAssertEqual(c.dims, ["20'", "20'", "28'", "28'"])
+        // a real jog stays
+        let d = SketchBench()
+        for (n, way) in [(30, right), (20, up), (10, left), (2, up), (20, left), (22, down)] as [(Int, Double)] { d.wall(n, way) }
+        d.s.saveAnswer()
+        XCTAssertEqual(d.gla, "640.0")                       // 30 x 20 and 20 x 2
+        XCTAssertEqual(d.last.points.count, 6)
+    }
+
+    /// Out and back leaves nothing to measure.
+    func testNoAreaWithoutASize() {
+        let b = SketchBench()
+        b.wall(10, left); b.wall(10, right)
+        b.wall("0.04", 45)
+        XCTAssertEqual(b.doc.areas.count, 0)
+        b.s.closeStraight()
+        XCTAssertEqual(b.doc.areas.count, 0)
+        // and a length too short to see can't be set either
+        let c = SketchBench()
+        c.house(30, 20)
+        c.pick(wallOf: c.last.id, flat(0)); c.type("0.01"); c.s.enter()
+        XCTAssertEqual(c.gla, "600.0")
+    }
+
+    /// An outline that was left open is pointed out while another one is drawn. Only the one under the pen isn't.
+    func testALeftBehindOutlineIsPointedOutWhileDrawing() {
+        let b = SketchBench()
+        func notes() -> [String] { b.s.warnings(b.report, whileDrawing: true).map(\.title) }
+        b.wall(30, right); b.wall(20, up)
+        XCTAssertEqual(notes(), [])
+        b.start(60, 0); b.wall(10, right)
+        XCTAssertEqual(notes(), ["An outline on Level 1 isn’t closed"])
+        b.wall(10, up); b.wall(10, left); b.wall(10, down); b.answer(.garage, "Garage")
+        XCTAssertEqual(notes(), ["An outline on Level 1 isn’t closed"])
+    }
+
+    func testDeleteSaysWhatItDeleted() {
+        let b = SketchBench(SketchDoc(), .mac)
+        b.house(30, 20)
+        b.pick(area: b.last.id)
+        _ = b.s.key(.delete)
+        XCTAssertEqual(b.doc.areas.count, 0)
+        XCTAssertEqual(b.s.toast, "First Floor is deleted. Undo brings it back.")
+    }
+
+    /// 10.4' and 12.25' along the same line: 12.25 is kept as 12.249999…, and still prints 12.3'.
+    func testHalvesPrintTheSameBeforeAndAfterDrawing() {
+        let b = SketchBench()
+        b.wall("10.4", right); b.wall(6, up); b.leg("12.25", right)
+        XCTAssertEqual(b.waiting, "12.3'")
+        b.s.enter()
+        XCTAssertTrue(b.dims.contains("12.3'"), "\(b.dims)")
+        // a slanted wall is a little less exact still
+        let c = SketchBench()
+        c.wall("12.25", 45)
+        XCTAssertEqual(c.dims, ["12.3'"])
+    }
+
+    /// 12 typed, then a tap on a dot: the number isn't thrown away without a word.
+    func testATapOnADotKeepsTheTypedNumber() {
+        let b = SketchBench()
+        b.wall(30, right); b.wall(20, up); b.type(12)
+        b.tap(feet: 0, 20)
+        XCTAssertNil(b.waiting)
+        XCTAssertEqual(b.s.input, "12")
+        XCTAssertEqual(b.s.toast, "Now a direction for the 12', then enter")
+        b.s.arrow(left); b.s.enter()
+        XCTAssertEqual(b.chain.last, SketchPoint(18, 20))
+    }
+
+    /// A length typed while the mouse still holds the wall counts; letting go doesn't bring the old drawing back.
+    func testTypingDuringADragWins() {
+        let b = SketchBench(SketchDoc(), .mac)
+        b.house(30, 20)
+        b.pick(wallOf: b.last.id, flat(0))
+        let g = b.s.scale(), p = g.screen(SketchPoint(15, 0))
+        b.s.touchDown(1, at: p); b.s.touchMoved(1, to: CGPoint(x: p.x, y: p.y + 3 * g.perFoot))
+        XCTAssertNotNil(b.s.drag)
+        b.type(25); b.s.enter()
+        let typed = b.doc
+        b.s.touchUp(1, at: CGPoint(x: p.x, y: p.y + 3 * g.perFoot), time: 9)
+        XCTAssertEqual(b.doc, typed)
+    }
+
+    /// A missed decimal point makes a house 6,000' long. Zoomed in, the screen must still follow the finger.
+    func testAHugeAreaDoesNotStopTheScreen() {
+        let first = SketchBench()
+        first.house(6000, 400)
+        var d = first.doc
+        d.labels.append(SketchLabel(id: d.newID(), layer: d.layer.id, kind: "Living Room", x: 3000, y: 200))
+        let b = SketchBench(d), g = b.s.scale(), m = CGPoint(x: 195, y: 300)
+        b.s.zoom(to: 20, keeping: g.feet(m), at: m)
+        let report = b.report, t = ContinuousClock.now
+        _ = SketchScene(b.s, report: report)
+        XCTAssertLessThan(ContinuousClock.now - t, .seconds(1))
+    }
 }

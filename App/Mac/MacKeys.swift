@@ -73,7 +73,10 @@ final class MacKeys {
         arrowIsOver()
         let press: Sketcher.Press
         switch e.keyCode {
-        case 51, 117: press = .delete
+        case 51, 117:
+            // holding the key down on a typed number must not go on to the picked area
+            if e.isARepeat, store.s.input.isEmpty, store.s.selectedArea != nil { return true }
+            press = .delete
         case 36, 76: press = .enter
         case 53: press = .escape
         case 48: press = .tab(back: e.modifierFlags.contains(.shift))

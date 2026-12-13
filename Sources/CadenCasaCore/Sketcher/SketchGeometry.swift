@@ -163,6 +163,19 @@ public enum SketchGeometry {
         return out
     }
 
+    /// A closed outline without the corners where a wall only doubles back over the one before it: 32' and 2' back is one 30' wall.
+    /// Fewer than three corners are left when it encloses nothing.
+    static func withoutSpikes(_ pts: [P]) -> [P] {
+        var out = pts, i = 0
+        while i < out.count, out.count >= 3 {
+            let a = out[(i - 1 + out.count) % out.count], p = out[i], b = out[(i + 1) % out.count]
+            let ux = p.x - a.x, uy = p.y - a.y, vx = b.x - p.x, vy = b.y - p.y, long = max(hypot(ux, uy), hypot(vx, vy))
+            // back the same way, with the shorter wall less than an eighth of an inch off the longer one
+            if long < 1e-9 || (ux * vx + uy * vy < 0 && abs(ux * vy - uy * vx) / long < 0.01) { out.remove(at: i); i = 0 } else { i += 1 }
+        }
+        return out
+    }
+
     /// A list of spots where near ones share a number.
     struct Nodes {
         var at: [P] = []

@@ -28,6 +28,8 @@ extension Sketcher {
         pointer.down = p
         pointer.grab = nil
         if mode != .modify || placing != nil || question != nil { return }
+        // on the phone a swipe is an arrow for the number that was typed
+        if device == .phone, !input.isEmpty { return }
         let g = scale()
         if let s = side, isOn(s, p, g) { pointer.grab = (.side, g) }
         else if let a = doc.area(selectedArea), G.inside(g.feet(p), a.points) { pointer.grab = (.area(movingAreas), g) }
