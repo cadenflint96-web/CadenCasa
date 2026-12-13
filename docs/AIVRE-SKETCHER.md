@@ -1,10 +1,10 @@
 # How Aivre's iPhone sketcher works, and the best of both
 
 Tested by hand on 2026-12-12 in a practice report Caden chose, through iPhone Mirroring. Everything drawn was
-deleted afterwards. TOTAL's side is in `TOTAL-SKETCHER.md`. Part 1 is what Caden still has to approve. Part 2 is
-how Aivre behaves. Part 3 is what was not tested.
+deleted afterwards. TOTAL's side is in `TOTAL-SKETCHER.md`. Part 1 is the combined list; Caden
+approved all 20 items on 2026-12-12. Part 2 is how Aivre behaves. Part 3 is what was not tested.
 
-Nothing in Part 1 is decided until it is copied into `SKETCH-DESIGN.md` under a date.
+The decisions are written up in `SKETCH-DESIGN.md`, "Round 3".
 
 ## Part 1: the best of both
 
@@ -12,26 +12,26 @@ This replaces the "Suggestion" columns in `TOTAL-SKETCHER.md` Part 1. Its number
 
 | # | What | TOTAL | Aivre | Pick | Caden |
 |---|---|---|---|---|---|
-| 1 | Angled wall from two taped legs (1) | 10 down, 9 left, enter: one 13.5' wall | Same | Add | |
-| 2 | Angle key (3) | Asks for the turn from the last wall | No typed angle found, only 45° arrows | TOTAL | |
-| 3 | Tap a red dot to run a wall to it (7) | Yes, draws at once | Nothing happens | TOTAL, but it waits for enter | |
-| 4 | Dot that repeats the last angled wall (8) | Yes | No | TOTAL | |
-| 5 | What shows while drawing | Clean: feet left to the start, right-angle mark | Dotted line back to the start with its length, every corner angle | TOTAL's clean screen plus Aivre's dotted line. Angles only when not square | |
-| 6 | Number plus arrow moves the cursor exactly (2) | Yes | Yes | Add | |
-| 7 | Enter with nothing waiting switches Draw and Cursor (13) | Yes | The centre button confirms the start point and goes to Draw | Add | |
-| 8 | Garage or porch uses walls already there (17) | Yes | Yes. A corner garage took two walls | Add | |
-| 9 | Types after closing | One long name list | UAD 3.6 lists, unanswered boxes outlined in red | Aivre, with its full lists | |
-| 10 | Open to Below (18) | Offers it by itself for a box inside an upper floor | Under Misc | Both: in the list, and offered by itself upstairs. Caden confirms | |
-| 11 | Area with no type yet | Not seen | Left out of the totals with no warning | Neither: mark it, and say so on the totals | |
-| 12 | Area drawn inside the house | Missed a box that touched no wall | Always cut out | Aivre, plus a flag when an area is only partly inside | |
-| 13 | Totals | Living and non-living apart | "Total Above Grade" includes garage and porch. Small picture of each shape | TOTAL's split, with Aivre's small pictures | |
-| 14 | Move a whole wall (9) | Number plus arrow | Drag, snaps to a whole foot | Both. Drag only works on a wall already selected | |
-| 15 | Move an area (10, 11) | Touching areas come along | Areas inside come along, a touching porch stays behind | TOTAL | |
-| 16 | Copy, rotate, flip (12) | Copy, outline copy, 45° rotate | Copy, duplicate, rotate, flip. Flipping turned a label upside down | All of them, labels stay upright | |
-| 17 | Hide one measurement | Switch in Modify. Shared walls print on top of each other | Tap the measurement, tap Hide | Aivre, and measurements never overlap | |
-| 18 | Your own text (19) | Separate tool | Type it in the label search box | Aivre | |
-| 19 | Zoom (14) | Double-tap to fit | + and − buttons. Re-centres after each wall, so a 30' house runs off the screen | Keep the mockup's auto-fit, add pinch and double-tap | |
-| 20 | Feet and inches (12'6") | Not seen | A switch under More > Display | Skip, unless Caden tapes in inches | |
+| 1 | Angled wall from two taped legs (1) | 10 down, 9 left, enter: one 13.5' wall | Same | Add | Yes |
+| 2 | Angle key (3) | Asks for the turn from the last wall | No typed angle found, only 45° arrows | TOTAL | Yes |
+| 3 | Tap a red dot to run a wall to it (7) | Yes, draws at once | Nothing happens | TOTAL, but it waits for enter | Yes |
+| 4 | Dot that repeats the last angled wall (8) | Yes | No | TOTAL | Yes |
+| 5 | What shows while drawing | Clean: feet left to the start, right-angle mark | Dotted line back to the start with its length, every corner angle | TOTAL's clean screen plus Aivre's dotted line. Angles only when not square | Yes |
+| 6 | Number plus arrow moves the cursor exactly (2) | Yes | Yes | Add | Yes |
+| 7 | Enter with nothing waiting switches Draw and Cursor (13) | Yes | The centre button confirms the start point and goes to Draw | Add | Yes |
+| 8 | Garage or porch uses walls already there (17) | Yes | Yes. A corner garage took two walls | Add | Yes |
+| 9 | Types after closing | One long name list | UAD 3.6 lists, unanswered boxes outlined in red | Aivre, with its full lists | Yes |
+| 10 | Open to Below (18) | Offers it by itself for a box inside an upper floor | Under Misc | Both: in the list, and offered by itself upstairs. Caden confirms | Yes |
+| 11 | Area with no type yet | Not seen | Left out of the totals with no warning | Neither: mark it, and say so on the totals | Yes |
+| 12 | Area drawn inside the house | Missed a box that touched no wall | Always cut out | Aivre, plus a flag when an area is only partly inside | Yes |
+| 13 | Totals | Living and non-living apart | "Total Above Grade" includes garage and porch. Small picture of each shape | TOTAL's split, with Aivre's small pictures | Yes |
+| 14 | Move a whole wall (9) | Number plus arrow | Drag, snaps to a whole foot | Both. Drag only works on a wall already selected | Yes |
+| 15 | Move an area (10, 11) | Touching areas come along | Areas inside come along, a touching porch stays behind | TOTAL | Yes |
+| 16 | Copy, rotate, flip (12) | Copy, outline copy, 45° rotate | Copy, duplicate, rotate, flip. Flipping turned a label upside down | All of them, labels stay upright | Yes |
+| 17 | Hide one measurement | Switch in Modify. Shared walls print on top of each other | Tap the measurement, tap Hide | Aivre, and measurements never overlap | Yes |
+| 18 | Your own text (19) | Separate tool | Type it in the label search box | Aivre | Yes |
+| 19 | Zoom (14) | Double-tap to fit | + and − buttons. Re-centres after each wall, so a 30' house runs off the screen | Keep the mockup's auto-fit, add pinch and double-tap | Yes |
+| 20 | Feet and inches (12'6") | Not seen | A switch under More > Display | Skip, unless Caden tapes in inches | Yes, skip |
 
 **Staying as they are in the mockup:** enter on every wall (4); an arrow with no number goes to the next corner and the
 opposite arrow steps back (both apps agree on the first, Aivre on the second); rounding once (5); one decimal for areas
