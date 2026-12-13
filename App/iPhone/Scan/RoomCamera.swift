@@ -23,8 +23,9 @@ enum CameraEvent {
 @MainActor protocol RoomCamera: AnyObject {
     var view: UIView { get }
     var onEvent: ((CameraEvent) -> Void)? { get set }
-    /// Starts the next room. Finds its place first when it has to.
-    func scan()
+    /// Starts the next room. Finds its place first when it has to. `afresh` when it is a room that was scanned before: the
+    /// net starts over, so it shows what was seen this time.
+    func scan(afresh: Bool)
     func finish()
     /// Stops without keeping the room that is being scanned.
     func drop()
