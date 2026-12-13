@@ -124,13 +124,14 @@ public enum ANSIRules {
 
     /// ANSI: final square footage is reported to the nearest whole square foot.
     /// Halves round up (away from zero). VERIFY: the standard's tie rule.
+    /// The tiny bit that is added is for exact halves: 20.1 × 25 can come out of a computer as 502.4999999999.
     public static func roundSquareFeet(_ sqft: Double) -> Int {
-        Int(sqft.rounded(.toNearestOrAwayFromZero))
+        Int((sqft + 1e-6).rounded(.toNearestOrAwayFromZero))
     }
 
     /// ANSI: sketch dimensions are reported to the nearest tenth of a foot.
     public static func roundDimension(_ feet: Double) -> Double {
-        (feet * 10).rounded(.toNearestOrAwayFromZero) / 10
+        ((feet + 1e-6) * 10).rounded(.toNearestOrAwayFromZero) / 10
     }
 
     /// Printed on every area table.

@@ -80,7 +80,11 @@ extension Sketcher {
 
     public mutating func askType(of id: Int?) {
         guard let a = doc.area(id), let i = doc.layers.firstIndex(where: { $0.id == a.layer }) else { return }
-        doc.layerIndex = i
+        if i != doc.layerIndex {
+            // nothing that waits on this floor may end up on that one
+            doc.layerIndex = i
+            setMode(mode)
+        }
         question = Question(a)
         sheet = .question
     }
@@ -138,6 +142,7 @@ extension Sketcher {
             for c in d.corners + d.inLine where away(c) < least - 0.01 { least = away(c); to = c }
         }
         if let to {
+            if !input.isEmpty { return flash(askDirection) }
             wait(Waiting(to.x - pen.x, to.y - pen.y, typed: true))
             input = ""
             selectedArea = nil

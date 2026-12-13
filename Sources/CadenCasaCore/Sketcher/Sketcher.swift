@@ -167,6 +167,9 @@ public struct Sketcher: Sendable {
         future = []
         doc = new
         tape = nil
+        // whatever the mouse still holds was picked up from the old sketch
+        drag = nil
+        pointer.grab = nil
     }
 
     /// The scan that is being made is the same in every step of the history, so undo can't lose a room.
@@ -305,7 +308,7 @@ public struct Sketcher: Sendable {
         case .labels: break
         case .draw:
             if angleOpen { return flash("Touch one of the two directions") }
-            if typed { return flash(n > 0 ? "Now a direction for the \(input)', then enter" : "Type a length first") }
+            if typed { return flash(n > 0 ? askDirection : "Type a length first") }
             if waiting != nil { return drawWaiting() }
             setMode(.cursor)
         }
@@ -327,6 +330,9 @@ public struct Sketcher: Sendable {
             dotJump(degrees)
         }
     }
+
+    var askDirection: String { "Now a direction for the \(input)', then enter" }
+    static let tooShort = "That is too short for a wall."
 
     private func upFirst(_ degrees: Double) -> Bool { waiting?.upFirst ?? (degrees.truncatingRemainder(dividingBy: 180) == 90) }
 
@@ -402,6 +408,7 @@ public struct Sketcher: Sendable {
 
     private mutating func drawWaiting() {
         guard let end = waitingEnd else { return }
+        if G.near(end, doc.pen) { calm(); return flash(Self.tooShort) }
         let q = scale().screen(end)
         let lost = zoom != nil && (q.x < 14 || q.x > canvas.width - 14 || q.y < 14 || q.y > canvas.height - 14)
         let hit = doc.landing(at: end)
@@ -417,9 +424,21 @@ public struct Sketcher: Sendable {
         close(doc.layer.chain.points)
     }
 
-    private mutating func close(_ shape: [SketchPoint]) {
-        guard shape.count >= 3 else { return }
-        var d = doc
+    /// A wall was changed. When that brings the open outline back to its own start, it is closed, the same as when it is drawn there.
+    mutating func changeWall(_ new: SketchDoc, picked: Side?) {
+        let p = new.layer.chain.points
+        if p.count >= 4, G.near(p[0], p[p.count - 1]), G.withoutSpikes(Array(p.dropLast())).count >= 3 {
+            selectedSide = nil
+            return close(Array(p.dropLast()), in: new)
+        }
+        change(new)
+        selectedSide = picked
+    }
+
+    private mutating func close(_ drawn: [SketchPoint], in new: SketchDoc? = nil) {
+        let shape = G.withoutSpikes(drawn)
+        guard shape.count >= 3 else { return flash("These walls don’t go around anything yet.") }
+        var d = new ?? doc
         let ref = d.layer.chain.reopened
         d.layer.chain = SketchChain([SketchPoint(shape[0].x, shape[0].y)])
         if var back = ref {

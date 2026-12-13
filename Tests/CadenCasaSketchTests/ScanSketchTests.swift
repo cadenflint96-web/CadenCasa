@@ -354,6 +354,26 @@ final class ScanSketchTests: XCTestCase {
         }
     }
 
+    /// A garage side that only happens to be in line with an outside wall of the house is inside, and stays where it is.
+    /// Living 24.5 × 8.5, garage 19.5 × 19.1 above it with 0.4 ft of wall between them.
+    func testThickerWallsLeaveTheGarageItsOwnSide() {
+        func placed(_ wall: Double) -> SketchBench {
+            let b = SketchBench()
+            b.s.use(.init(purpose: .start, level: 1, home: .detached, wall: wall))
+            b.s.addRoom(ScannedRoom(outline: SketchDoc.points([[0, 0], [24.5, 0], [24.5, 8.5], [0, 8.5]]), ceiling: 8, kind: "Living Room"))
+            b.s.addRoom(ScannedRoom(outline: SketchDoc.points([[0, 8.9], [19.5, 8.9], [19.5, 28], [0, 28]]), ceiling: 8, kind: ScannedRoom.garage))
+            return b.place()
+        }
+        func garage(_ b: SketchBench) -> Double { b.doc.areas.first { $0.scope == .garage }!.size }
+        // 5.5″ is 0.4583 ft. Its side: 8.9 + 0.4583 = 9.4. The house's wall next to it: 8.5 + 2 × 0.4583 = 9.4 as well.
+        let b = placed(5.5)
+        // 9.5″ is 0.7917 ft. Wide 19.5 + 2 × 0.7917 = 21.1; from 8.9 + 0.7917 = 9.7 up to 28 + 2 × 0.7917 = 29.6: 21.1 × 19.9
+        near(garage(placed(9.5)), 419.89)
+        b.rewall(.detached, 9.5)
+        near(garage(b), 419.89)
+        near(b.report.gla, placed(9.5).report.gla)
+    }
+
     // MARK: Stopping, undo, other things on the floor
 
     func testAnUnfinishedScanWaitsWithTheJob() throws {
@@ -374,6 +394,27 @@ final class ScanSketchTests: XCTestCase {
         b.s.dropScan()
         XCTAssertNil(b.doc.scan)
         XCTAssertFalse(Job(sketch: upstairs().doc).isBlank)
+    }
+
+    /// The app is closed on the page that asks for the label: the room is still there, and in no total.
+    func testARoomWithoutALabelYetIsInTheFile() throws {
+        let b = SketchBench()
+        b.scan(1, .detached, rooms: 1)
+        let rooms = SampleHouse.rooms(level: 1)
+        b.s.holdRoom(rooms[1])
+        let back = try JobFolder.job(from: JobFolder.data(of: Job(sketch: b.doc))).sketch!
+        XCTAssertEqual(back.scan?.unnamed, UnnamedRoom(room: rooms[1]))
+        XCTAssertEqual(back.scan?.roomCount, "1 room")
+        XCTAssertEqual(b.report.warnings.map(\.detail), ["1 room saved, one more needs a label. It is in no total yet."])
+        b.s.addRoom(rooms[1])
+        XCTAssertNil(b.doc.scan?.unnamed)
+        XCTAssertEqual(b.doc.scan?.rooms.count, 2)
+        // scanned again: it takes the place of the old one
+        let first = b.doc.scan!.rooms[0].id
+        b.s.holdRoom(rooms[2], replacing: first)
+        b.s.replaceRoom(first, with: rooms[2])
+        XCTAssertNil(b.doc.scan?.unnamed)
+        XCTAssertEqual(b.doc.scan?.rooms.map(\.squareFeet), [rooms[2].squareFeet, rooms[1].squareFeet])
     }
 
     func testUndoBringsTheScanBack() {

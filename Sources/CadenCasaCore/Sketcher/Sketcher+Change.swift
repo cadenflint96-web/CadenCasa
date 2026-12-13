@@ -149,6 +149,7 @@ extension Sketcher {
             return
         }
         if sel.area != nil, doc.layer.chain.isOpen { return flash("Close the open outline first") }
+        if n < G.snap { return flash(Self.tooShort) }
         input = ""
         if sel.area != nil, abs(s.length - n) < 0.005 { return }
         var d = doc, pts = d.layer.chain.points, start = sel.wall
@@ -168,8 +169,7 @@ extension Sketcher {
             pts[i].y = G.r6(pts[i].y + dy)
         }
         d.layer.chain.points = pts
-        change(d)
-        selectedSide = Side(area: nil, wall: start)
+        changeWall(d, picked: Side(area: nil, wall: start))
         if sel.area != nil { flash("The outline is open again. The dotted line shows what is left to fix.") }
     }
 
@@ -224,9 +224,8 @@ extension Sketcher {
             if degrees.truncatingRemainder(dividingBy: 90) != 0, !s.isSlanted { return flash("Use an arrow that goes straight across the wall") }
             if abs(off) < 1e-6 { return flash("That arrow runs along the wall. Use one that goes across it.") }
             guard let m = moved(sel, by: off) else { return flash(Self.tooFar) }
-            change(m.doc)
-            selectedSide = m.side
             input = ""
+            changeWall(m.doc, picked: m.side)
             return tell(m.left)
         }
         let ids = movingAreas
@@ -255,7 +254,10 @@ extension Sketcher {
     public mutating func deleteArea() {
         guard let id = selectedArea, let me = doc.area(id) else { return }
         let touching = doc.onLayer(me.layer).contains { $0.id != id && G.touch($0.points, me.points) }
-        edit { $0.areas.removeAll { $0.id == id } }
+        edit {
+            $0.areas.removeAll { $0.id == id }
+            $0.sweepGaps()
+        }
         selectedArea = nil
         askingCopy = false
         if touching { flash("Deleted. The areas next to it keep their shape.") }
@@ -380,9 +382,9 @@ extension Sketcher {
     package mutating func dropDrag() {
         guard let d = drag else { return }
         drag = nil
+        input = ""
         if d.doc == doc { return }
-        change(d.doc)
-        if let s = d.side { selectedSide = s }
+        if let s = d.side { changeWall(d.doc, picked: s) } else { change(d.doc) }
         tell(d.left)
     }
 }

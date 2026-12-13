@@ -154,7 +154,10 @@ extension SketchDoc {
                     let o = old[m]
                     func h(_ p: SketchPoint) -> Double { abs((p.x - o.a.x) * o.out.x + (p.y - o.a.y) * o.out.y) }
                     func t(_ p: SketchPoint) -> Double { (p.x - o.a.x) * o.u.x + (p.y - o.a.y) * o.u.y }
-                    return h(w.a) < G.snap && h(w.b) < G.snap && max(t(w.a), t(w.b)) > -G.snap && min(t(w.a), t(w.b)) < o.length + G.snap
+                    guard h(w.a) < G.snap, h(w.b) < G.snap else { return false }
+                    let along = min(o.length, max(t(w.a), t(w.b))) - max(0, min(t(w.a), t(w.b)))
+                    // a thicker wall only takes along what lies against it, not an inside wall that is in line with it by chance
+                    return along > (openingsStay ? 0.1 : -G.snap)
                 }
                 guard let hit else { continue }
                 let way: Double = lines[j].u.x * new[hit].u.x + lines[j].u.y * new[hit].u.y < 0 ? -1 : 1

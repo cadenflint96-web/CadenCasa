@@ -391,6 +391,15 @@ try it.** What differs from the mockup or was not in it:
 - In a narrow Mac window the levels become a menu and the tool buttons lose their letters.
 - The iPhone's date opens as a panel from the bottom.
 
+**Changed in the audit** (2026-12-13; each has a test in `SketchEditingTests`, "From the audit")
+- A corrected or pushed wall that brings an open outline back to its start closes it, the same as drawing there.
+- A wall that doubles back over the one before it (32' and 2' back) becomes one wall when the outline closes.
+- iPhone, Modify: with a number typed, a swipe is always an arrow, also when it starts on the picked wall.
+- A tap on a red dot while a number is typed asks for a direction instead of dropping the number.
+- Mac: 12'6, 12 6, 12-6 and 1,200 are refused with a hint (type 12.5). Space doesn't close while a number is typed. Delete says what
+  it deleted, and holding it down stops at the typed number.
+- "Pick type" for an area on another floor lets go of whatever was waiting on this one.
+
 ### Round 8: the LiDAR scan (2026-12-13, mockup 6)
 
 Caden: "Let's design the LiDAR scan next." Clickable in the mockup (https://claude.ai/artifact/PCziSggmMoSc2gKWGGnqCD).
@@ -454,6 +463,11 @@ the mockup, 21.52' × 35.08' inside, 5.5″ walls: detached 22.4 × 36.0 = 806.4
 - The placeholder PDF page says in plain words how it was measured: scanned with an iPhone plus which outside walls, half for a
   wall shared with a neighbor, how many walls were set by tape. Text only; the page design still waits on section 12.
 
+**Added in the audit** (2026-12-13; amber notes, nothing is blocked or changed)
+- More than 4 ft of a room's outline without a wall behind it (wider than a doorway) is pointed out on the room page and the check page: "Kitchen: 8.4' without a
+  wall". "Every wall is closed." is no longer said for such a room.
+- Closing the app on "What is this room?" keeps the room. "Carry on" opens that page again.
+
 **Known limit:** the app asks about enclosed spaces and pockets up to about 5 ft wide. A bigger notch at the edge, such as a whole
 bath that was forgotten, shows on the plan but is not asked about.
 
@@ -477,7 +491,7 @@ says how well a real scan works.
 ### Round 9: the net on the camera picture (2026-12-13)
 
 Caden: "Is there a way to make it show the same kind of dot grid that CubiCasa uses?", with a screen recording of CubiCasa.
-**Built to match the recording. Two tries on Caden's iPhone showed no net; the cause of both is known now (see below). Waiting for the third try.**
+**Built to match the recording. Works on Caden's iPhone since the third version ("Yeah, that worked great", 2026-12-13).** Two earlier tries showed no net; why is below.
 
 What the recording shows (73 seconds, one floor of an apartment):
 - Not dots but ARKit's own 3D mesh as a wireframe: thin green triangles, 2 to 3 inches wide, one pixel thick. From a step back it

@@ -16,5 +16,9 @@ let package = Package(
         .target(name: "CadenCasaSketch", dependencies: ["CadenCasaCore"]),
         .testTarget(name: "CadenCasaCoreTests", dependencies: ["CadenCasaCore"]),
         .testTarget(name: "CadenCasaSketchTests", dependencies: ["CadenCasaSketch", "CadenCasaCore"]),
+        // The app's own job list, compiled a second time here so that saving and syncing can be tested. The app doesn't use it.
+        .target(name: "JobLibraryForTests", dependencies: ["CadenCasaSketch", "CadenCasaCore"], path: "App/Shared",
+                exclude: ["QuestionForm.swift", "ScanSetupForm.swift", "SketchPDF.swift"]),
+        .testTarget(name: "JobLibraryTests", dependencies: ["JobLibraryForTests", "CadenCasaSketch", "CadenCasaCore"]),
     ]
 )

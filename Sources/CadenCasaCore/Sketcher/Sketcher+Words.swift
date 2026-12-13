@@ -140,7 +140,10 @@ extension Sketcher {
     /// Warnings for the totals page. The outline that is being drawn right now is not one of them.
     public func warnings(_ report: SketchReport, whileDrawing: Bool) -> [SketchReport.Warning] {
         guard whileDrawing, sheet == nil, mode == .draw || mode == .cursor else { return report.warnings }
-        return report.warnings.filter { $0.target != .openOutline(layer: doc.layerIndex) }
+        // others that were left open on this floor stay in the list
+        var list = report.warnings
+        if doc.layer.chain.isOpen, let i = list.firstIndex(where: { $0.target == .openOutline(layer: doc.layerIndex) }) { list.remove(at: i) }
+        return list
     }
 
     public mutating func follow(_ t: SketchReport.Target) {

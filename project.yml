@@ -43,3 +43,4 @@ schemes:
       targets:
         - package: CadenCasaKit/CadenCasaCoreTests
         - package: CadenCasaKit/CadenCasaSketchTests
+        - package: CadenCasaKit/JobLibraryTests

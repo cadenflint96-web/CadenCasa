@@ -45,13 +45,16 @@ public struct SketchLayout {
         // Area table (continues onto more pages as needed)
         let rowHeight = style.tableTextSize + 3
         for row in rows {
-            if y + rowHeight > style.pageHeight - style.margin {
-                pages.append(page)
-                page = SketchPage(width: style.pageWidth, height: style.pageHeight)
-                y = style.margin
+            // line by line: a long calculation goes on at the top of the next page
+            for line in 0..<row.lineCount {
+                if y + rowHeight > style.pageHeight - style.margin {
+                    pages.append(page)
+                    page = SketchPage(width: style.pageWidth, height: style.pageHeight)
+                    y = style.margin
+                }
+                page.elements += row.elements(line: line, at: y, style: style)
+                y += rowHeight
             }
-            page.elements += row.elements(at: y, style: style)
-            y += rowHeight * Double(row.lineCount)
         }
         pages.append(page)
         return pages
@@ -197,19 +200,20 @@ public struct SketchLayout {
         var rule = false
         var lineCount: Int { 1 + extraLines.count }
 
-        func elements(at y: Double, style: SketchStyle) -> [SketchElement] {
+        /// Line 0 is the row itself, the others are its extra lines.
+        func elements(line: Int, at y: Double, style: SketchStyle) -> [SketchElement] {
+            let baseline = y + style.tableTextSize
+            if line > 0 {
+                let l = extraLines[line - 1]
+                return [.text(l.text, at: PagePoint(l.x, baseline), size: style.tableTextSize, bold: false, alignment: .left, rotationDegrees: 0)]
+            }
             var e: [SketchElement] = []
             if rule {
                 e.append(.path(points: [PagePoint(style.margin, y - 2), PagePoint(style.pageWidth - style.margin, y - 2)],
                                closed: false, lineWidth: 0.5, dashed: false, gray: 0))
             }
-            let baseline = y + style.tableTextSize
             for c in cells {
                 e.append(.text(c.text, at: PagePoint(c.x, baseline), size: style.tableTextSize, bold: bold, alignment: c.alignment, rotationDegrees: 0))
-            }
-            for (i, l) in extraLines.enumerated() {
-                e.append(.text(l.text, at: PagePoint(l.x, baseline + Double(i + 1) * (style.tableTextSize + 3)),
-                               size: style.tableTextSize, bold: false, alignment: .left, rotationDegrees: 0))
             }
             return e
         }

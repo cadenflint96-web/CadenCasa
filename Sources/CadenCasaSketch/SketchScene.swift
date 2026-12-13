@@ -330,8 +330,10 @@ public struct SketchScene: Sendable {
         var best = Box(x: c.x, y: c.y, w: w, h: h), least = cost(c.x, c.y)
         if least < 1 { return (best, least) }
         let step = max(5, min(12, (x1 - x0) / 14, (y1 - y0) / 14))
-        for y in stride(from: y0 + step, to: y1, by: step) {
-            for x in stride(from: x0 + step, to: x1, by: step) {
+        // at most 80 tries each way, or a mistyped 6000' wall stops the screen for seconds
+        let across = max(step, (x1 - x0) / 80), downward = max(step, (y1 - y0) / 80)
+        for y in stride(from: y0 + downward, to: y1, by: downward) {
+            for x in stride(from: x0 + across, to: x1, by: across) {
                 let k = cost(x, y)
                 if k < least { least = k; best = Box(x: x, y: y, w: w, h: h) }
             }

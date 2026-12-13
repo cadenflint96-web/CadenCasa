@@ -23,7 +23,8 @@ public struct RoomPieces: Sendable, Equatable {
     }
 
     public var walls: [Wall]
-    /// Corners of the floor in order. The scanner's floor is always closed, but it follows the walls less exactly.
+    /// Corners of the floor in order. The scanner's floor is always closed: it lies on the walls it saw, and runs straight across
+    /// where it saw none.
     public var floor: [SketchPoint]
     public var saw: Set<Sighting>
     public var called: String?
@@ -95,7 +96,33 @@ public struct RoomPieces: Sendable, Equatable {
     /// Nil when there is not enough to make a room of.
     public var room: ScannedRoom? {
         guard let outline, let ceiling else { return nil }
-        return ScannedRoom(outline: outline.map { SketchPoint(ScanMath.fine($0.x), ScanMath.fine($0.y)) }, ceiling: ceiling.highest, lowest: ceiling.lowest, saw: saw, called: called)
+        var r = ScannedRoom(outline: outline.map { SketchPoint(ScanMath.fine($0.x), ScanMath.fine($0.y)) }, ceiling: ceiling.highest, lowest: ceiling.lowest, saw: saw, called: called)
+        r.unseen = Self.unseen(outline, walls)
+        return r
+    }
+
+    /// Nothing is missing any more: the walls close, or only doorways are left open.
+    public var isClosed: Bool { loop != nil || room.map { $0.unseen == nil } ?? false }
+
+    /// The longest stretch of an outline that no wall was seen along, in feet: the scanner drew it straight across. Nil up to
+    /// 4 ft, which is a doorway.
+    static func unseen(_ outline: [SketchPoint], _ walls: [Wall]) -> Double? {
+        var most = 0.0
+        for s in G.walls(outline) {
+            let l = G.dist(s.a, s.b)
+            if l <= 4 { continue }
+            func t(_ p: SketchPoint) -> Double { ((p.x - s.a.x) * (s.b.x - s.a.x) + (p.y - s.a.y) * (s.b.y - s.a.y)) / l }
+            func off(_ p: SketchPoint) -> Double { abs((p.x - s.a.x) * (s.b.y - s.a.y) - (p.y - s.a.y) * (s.b.x - s.a.x)) / l }
+            // a wall right behind this side, at most half a foot away from it
+            let seen = walls.filter { off($0.a) < 0.5 && off($0.b) < 0.5 }.map { (from: min(t($0.a), t($0.b)), to: max(t($0.a), t($0.b))) }.sorted { $0.from < $1.from }
+            var at = 0.0
+            for k in seen {
+                most = max(most, min(k.from, l) - at)
+                at = max(at, k.to)
+            }
+            most = max(most, l - at)
+        }
+        return most > 4 ? ScanMath.tenth(most) : nil
     }
 
     private static func isUsable(_ p: [SketchPoint]) -> Bool { p.count >= 3 && abs(G.signedArea(p)) >= 4 && !G.selfCrosses(p, closed: true) }
@@ -124,6 +151,11 @@ extension ScannedRoom {
     /// Said on the room page when some of the ceiling is under 7 ft.
     public var lowNote: String {
         !isLow ? "" : (lowest.map { "The ceiling comes down to \(SketchFormat.length(ScanMath.tenth($0)))" } ?? "The ceiling is \(SketchFormat.length(ScanMath.tenth(ceiling)))") + ", under 7′. You decide how it counts at the end."
+    }
+
+    /// Said on the room page when a part of the outline is not measured.
+    public var unseenNote: String {
+        unseen.map { "\(SketchFormat.length($0)) of this outline has no wall behind it. That is fine where the room is open to the next one. If there is a wall, scan it again." } ?? ""
     }
 
     public static func turned(_ p: SketchPoint, _ degrees: Double) -> SketchPoint { ScanSquare.turned(p, degrees) }

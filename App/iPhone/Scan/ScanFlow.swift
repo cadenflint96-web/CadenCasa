@@ -65,13 +65,17 @@ final class ScanFlow {
         stayAwake()
         ScanMemory.tidy()
         #if targetEnvironment(simulator)
-        let camera = PretendCamera(hasRooms: !scan.rooms.isEmpty) { [weak self] in self?.pretend() ?? SampleHouse.rooms(level: 1)[0] }
+        let camera = PretendCamera(hasRooms: !scan.rooms.isEmpty || scan.unnamed != nil) { [weak self] in self?.pretend() ?? SampleHouse.rooms(level: 1)[0] }
         #else
-        let camera = LidarCamera(scan: scan.id, hasRooms: !scan.rooms.isEmpty)
+        let camera = LidarCamera(scan: scan.id, hasRooms: !scan.rooms.isEmpty || scan.unnamed != nil)
         #endif
         camera.onEvent = { [weak self] in self?.hear($0) }
         eye = camera
-        if step == .live { start() }
+        if let u = scan.unnamed {
+            // the app was closed before this room had its label
+            saved = u.replaces
+            show(u.room)
+        } else if step == .live { start() }
     }
 
     /// The screen may only turn off where nothing is being scanned.
@@ -119,7 +123,7 @@ final class ScanFlow {
         case let .tip(t): advice = t
         case let .sees(p):
             live = p
-            isClosed = p.loop != nil
+            isClosed = p.isClosed
         case let .finished(r, why):
             note = why
             guard let r else {
@@ -127,6 +131,8 @@ final class ScanFlow {
                 step = .paused
                 return
             }
+            store.run { $0.holdRoom(r, replacing: saved) }
+            save()
             show(r)
         case let .stopped(why):
             note = why
@@ -209,7 +215,10 @@ final class ScanFlow {
     func doneWithLevel() { if keepRoom() { step = .check } }
 
     /// A room that was just scanned is measured once more. A saved one stays until the new one is done.
-    func scanAgain() { start(afresh: true) }
+    func scanAgain() {
+        store.run { $0.forgetHeldRoom() }
+        start(afresh: true)
+    }
 
     func removeRoom() {
         guard let saved else { return }

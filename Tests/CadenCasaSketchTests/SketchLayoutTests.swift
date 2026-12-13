@@ -131,6 +131,24 @@ final class SketchedPageTests: XCTestCase {
     }
 
     func testAnEmptySketch() { XCTAssertTrue(SketchLayout().pages(for: Job(sketch: SketchDoc()))[0].texts.contains("No areas entered yet.")) }
+
+    /// Every line of a long calculation is on a page, also when the page breaks in the middle of it.
+    func testALongCalculationStaysOnThePage() {
+        // 12 floors that go up in 10 steps of 2 ft: 10 rectangles each
+        var doc = SketchDoc()
+        for k in 0..<12 {
+            let y0 = Double(k) * 30
+            var pts = [SketchPoint(0, y0), SketchPoint(40, y0)]
+            for i in 0..<10 { let x = 40 - Double(i) * 4, y = y0 + Double(i + 1) * 2; pts += [SketchPoint(x, y), SketchPoint(x - 4, y)] }
+            doc.areas.append(SketchArea(id: k + 1, layer: doc.layers[0].id, points: pts, scope: .above, finish: .finished, level: 1, kind: "", name: "Part \(k + 1)"))
+        }
+        let layout = SketchLayout(), pages = layout.pages(for: Job(address: "1 Sample Rd", sketch: doc))
+        for (i, page) in pages.enumerated() {
+            for case let .text(t, at, _, _, _, _) in page.elements { XCTAssertLessThanOrEqual(at.y, page.height - layout.style.margin + 0.001, "page \(i + 1): \(t)") }
+        }
+        // 2 ft high strips of 40, 36 … 4 ft
+        XCTAssertEqual(pages.flatMap(\.texts).filter { $0.contains(" × ") }.count, 120)
+    }
 }
 
 final class SharedWallTests: XCTestCase {
