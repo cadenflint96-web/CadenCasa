@@ -291,6 +291,36 @@ Hand answers for unit tests (185 cases were checked in all):
 | Then 5' back the other way | **3'** gap |
 | Porch wrapping a corner, side wall moved 2' in | **2'** gap along 10', though it still touches below |
 
+### Round 5: Order Desk's look (2026-12-12)
+
+Caden: "Can you design the layout using the style from Order Desk?" Order Desk is his own web app (`~/order-desk`). The
+style rules are in its `DESIGN.md`, the exact colors, shadows and sizes in `src/app/globals.css`. Copy from those two
+files when the real app is built. Read only: nothing in that project changes for CadenCasa.
+
+Published as mockup 4 (same link). **Waiting for Caden's reaction.** The drawing rules from Rounds 1 to 4 did not change.
+
+Screens:
+- **Jobs.** One white list with a small plan, street, city and date, GLA at the right, and an amber "1 to check" when an
+  area has no type, two areas overlap, or there is a gap. "New Job" is the blue button. Search by address.
+- **Job page (new).** Job list → job page → sketch. Plan picture with a level switch, areas with any warnings, then the
+  details (address, order number, inspection date, notes). A job with nothing drawn shows the details first. "Export PDF"
+  only says the page isn't designed yet.
+- **Sketch.** Same places for the arrows, keypad and cards. Levels open as a small menu instead of a full sheet.
+
+Style, in short:
+- Inter; near-white cool page, white cards with a hairline edge, round buttons, one blue main button per view.
+- Blue means selected or "do this". Amber means needs a look. Red means delete, plus the red dots. Green is the pen, the
+  start, and the way back to it.
+
+Changed from what Caden approved earlier, so he should confirm:
+- Unanswered boxes in "What is this area?" are **amber**, not red (Round 3). Order Desk keeps red for errors and late work.
+- A selected wall or area is **blue**, not teal or yellow.
+- An area with no type and the gap note are **amber**, not red.
+- The save button in that box says **Done** and stays blue. While something is missing it does nothing, and the line
+  beside it says what is still needed.
+
+Not part of this round: the PDF page, the LiDAR scan, the Mac layout.
+
 ## Still to get from Caden
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
 - ~~Aivre's sub-options under Porch/Patio, Outbuilding and Misc.~~ Got them: `AIVRE-SKETCHER.md`, "Types".
