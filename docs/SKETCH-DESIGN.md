@@ -3,8 +3,8 @@
 Working notes for the UI/sketch design. Decisions get copied into PROJECT_BRIEF.md §12 once settled.
 Nothing here is decided until it is under **Decisions** with a date.
 
-**How TOTAL behaves, tested by hand:** see `TOTAL-SKETCHER.md`. It also lists what Caden still has to choose.
-Where it disagrees with the notes from recordings below, it wins.
+**How TOTAL and Aivre behave, tested by hand:** see `TOTAL-SKETCHER.md` and `AIVRE-SKETCHER.md`. The second one has the
+combined list Caden still has to approve. Where they disagree with the notes from recordings below, they win.
 
 ## Reference material received
 
@@ -181,5 +181,5 @@ only when there is no corner that way. To re-aim a side swiped the wrong way, de
 
 ## Still to get from Caden
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
-- Aivre's sub-options under Porch/Patio, Outbuilding and Misc.
+- ~~Aivre's sub-options under Porch/Patio, Outbuilding and Misc.~~ Got them: `AIVRE-SKETCHER.md`, "Types".
 - ANSI Z765-2021 text for rounding (#9) and the garage common wall (#12).
