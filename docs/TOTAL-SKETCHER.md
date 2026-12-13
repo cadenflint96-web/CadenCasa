@@ -35,6 +35,16 @@ Mockup = the clickable iPhone mockup linked in `SKETCH-DESIGN.md`.
 | 14 | Double-tap empty space to fit everything on screen | Add with pinch zoom | |
 | 15 | Curved (bowed) walls | Later; rare | |
 | 16 | Photos on an area | Skip | |
+| 17 | Close against a wall that is already there: a garage or porch needs three sides, not four | Add | |
+| 18 | A box floating inside an upper floor is offered as "Open to Below" and subtracted | Add; Caden confirms it on the area page like any other | |
+| 19 | Your own text anywhere on the sketch | Add | |
+| 20 | Symbols at real size (garage doors, fixtures, stairs, cars) | Later | |
+| 21 | Free-Form Line: lines that never count as area | Later | |
+| 22 | Details form behind each room label (floor, walls, trim, condition, photos) | Skip | |
+| 23 | Freehand notepad | Skip | |
+
+The mockup already does two things better: other floors show faintly while you draw (TOTAL's new page is blank), and
+labels have favourites and numbers.
 
 ### Do not copy
 
@@ -44,6 +54,13 @@ Mockup = the clickable iPhone mockup linked in `SKETCH-DESIGN.md`.
   number is added to its end (10 became 1010).
 - **Back does not cancel.** The back arrow on the area name page keeps the change.
 - **Doubled labels.** Where two areas share a wall, both lengths print on top of each other.
+- **Area counted twice.** A non-living box that touches the house walls is taken out of the house. One that floats
+  inside is **not**, and nothing warns you. See "Cutting an area out of the house". The mockup always takes it out;
+  the real app flags the overlap but does not take it out yet.
+- **House label that ignores the opening.** With a 20 sq ft Open to Below, the sketch still said "Second Floor 500"
+  while the totals said 480.
+- **Name and type that disagree.** An area can be named "Non-Calculated" and still be counted as non-living.
+- **Symbols that resize when you move them.** On a thin symbol, such as a garage door, the resize handles cover it.
 
 ## Part 2: how it behaves
 
@@ -124,14 +141,54 @@ CadenCasa already differs here by decision: Aivre's UAD 3.6 choices instead of t
 TOTAL uses exact positions, not the rounded labels. Check: 10' right, 10' at 30°, 10' at 60°, 23.7' left, 13.7' down
 shows 254.9. The exact figure by hand is 254.90.
 
+### Cutting an area out of the house
+Tested on a 30' × 20' house (600 sq ft). All figures match the hand math.
+
+| Drawn inside the house | What TOTAL did | House | Total living |
+|---|---|---|---|
+| 10' × 10' garage in a corner | Closed by itself when the third side met the house wall. Offered as Non-Living | Label drops to 500 | 500 |
+| 5' × 4' box, touching nothing | Offered "Open to Below", Subtract From Living, without being asked | Label stays 500 | 480 (its own −20 line) |
+| 4' × 3' box, touching nothing, set to Non-Living | Not taken out. Its 12 sq ft is counted as living **and** non-living | Label stays 500 | 480 (should be 468) |
+
+- The first side ran along the house wall. TOTAL then split that wall's label in two (10' and 10').
+- For CadenCasa's own test of this: 600 − 100 − 20 − 12 = **468**.
+
+### Totals page ("..." menu, Info)
+- Switches between Current Page and All Pages. Living and non-living are listed apart, one line per area, with the
+  page number. Checks: 254.9 + 500 = 754.9, and 95 + 80 + 100 = 275.
+- Room count comes from the labels: Rooms, Bedrooms, Baths. A bath is not counted as a room.
+
 ### Labels
-A list sorted by name or in your own order, with add, edit and a Stamp switch.
+- A list sorted by name or in your own order, with add, edit and a Stamp switch. The list opens at the top every time.
+- **Stamp off:** pick a name, tap once, and the label lands exactly there, selected. One label per trip.
+- **Stamp on:** every tap drops another copy until enter. No numbering (three labels all say "Bedroom"). Stamp turns
+  itself off each time the list opens.
+- Move a label by dragging, or by number plus arrow. It does not snap. It can be copied and turned.
+- Each label holds a room record: photos, name, "counts as a room", floor, walls, ceiling, trim, condition.
+- Deleting a label warns that the room's details go with it and that this can't be undone.
+- **Text Label ("..." menu):** type anything, then tap to place it. It prints in blue, and every further tap drops
+  another copy until enter.
+
+### Symbols
+- Groups: Favorites, Appliances, Autos, Bathroom, Doors, Fireplaces, Furniture, Kitchen, Landscaping, Office, Other,
+  Patio, Pools, Staircases, Windows. Each has a favourite star, and there is a Stamp switch.
+- They arrive at real size (a double garage door is 16' × 1.08'). Type a new width or height; it resizes from the
+  centre. They turn in 45° steps. They do not attach to walls.
+
+### Pages
+- A plain list with Edit and +. A new page opens at once, blank, with the cursor in the middle. Nothing from the other
+  page shows through.
+- The first area on page 2 was named "Second Floor" by itself, because page 1 already had a First Floor.
+
+### Free-Form Line and Draw
+- **Free-Form Line** draws with the same keypad, arrows and dots, but leaves a thin line with no length. Closing it
+  makes no area and opens no name page.
+- **Draw ("..." menu)** is a separate freehand notepad with its own pages. It is not part of the sketch.
 
 ## Part 3: not tested
 
-- Free-Form Line and Trace (Help says Trace follows existing walls from one corner to another).
-- Placing labels, the rest of the label list, and the Stamp switch.
-- Symbols, pages, Text Label and Draw.
+- **Trace.** It asks for an a la mode login ("to enable TOTAL Sketch Pro features"), so it was left alone. Help says it
+  follows existing walls from one corner to another.
 - Pasting a copy, pinch zoom and dragging the bow ruler. These gestures do not come through the mirroring.
-- Cutting a garage out of the house. It is known only from Caden's recordings and screenshots.
+- The rest of the label list. Lists do not scroll through the mirroring.
 - ScanToSketch, which needs the phone's camera.
