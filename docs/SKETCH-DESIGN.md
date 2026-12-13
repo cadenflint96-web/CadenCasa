@@ -135,7 +135,7 @@ Drawing
 - (8) A garage or porch closes against walls already there (corner garage two walls, porch three).
 
 Types, cut-outs and totals
-- (9) Aivre's full UAD 3.6 lists, with unanswered boxes outlined in red.
+- (9) Aivre's full UAD 3.6 lists, with unanswered boxes outlined in red (amber since Round 5).
 - (10) Open to Below is in the Misc list, and is offered for a box inside an upper floor. Caden confirms it.
 - (11) An area with no type is marked on the sketch and the totals page says so.
 - (12) An area drawn inside the house is always cut out. One that is only partly inside is flagged. (Changed in Round 4:
@@ -312,8 +312,11 @@ Style, in short:
 - Blue means selected or "do this". Amber means needs a look. Red means delete, plus the red dots. Green is the pen, the
   start, and the way back to it.
 
-Changed from what Caden approved earlier, so he should confirm:
-- Unanswered boxes in "What is this area?" are **amber**, not red (Round 3). Order Desk keeps red for errors and late work.
+Decided (Caden, 2026-12-12, "Yes, amber"):
+- Unanswered boxes in "What is this area?" are **amber**, not red. This replaces the red outline from Round 3. Order Desk
+  keeps red for errors and late work.
+
+Changed from what Caden approved earlier, told to him but not answered yet:
 - A selected wall or area is **blue**, not teal or yellow.
 - An area with no type and the gap note are **amber**, not red.
 - The save button in that box says **Done** and stays blue. While something is missing it does nothing, and the line
