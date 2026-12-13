@@ -141,6 +141,13 @@ extension Sketcher {
     /// dotted line shows what is left to fix. Nothing is closed by guessing.
     public mutating func setLength(_ n: Double) {
         guard let sel = selectedSide, n > 0, let s = side, s.length > 0 else { return }
+        if doc.area(sel.area)?.scan != nil {
+            // first the difference between the tape and the scan, then the choice
+            guard scannedWall != nil else { return fitLength(n, taped: false) }
+            tape = Tape(side: sel, length: n)
+            input = ""
+            return
+        }
         if sel.area != nil, doc.layer.chain.isOpen { return flash("Close the open outline first") }
         input = ""
         if sel.area != nil, abs(s.length - n) < 0.005 { return }
@@ -167,8 +174,9 @@ extension Sketcher {
     }
 
     public mutating func nudge(_ d: Double) {
-        guard let side else { return }
-        setLength(max(0.1, G.round0((side.length + d) * 10) / 10))
+        guard let side, let sel = selectedSide else { return }
+        let n = max(0.1, G.round0((side.length + d) * 10) / 10)
+        if doc.area(sel.area)?.scan != nil { fitLength(n, taped: false) } else { setLength(n) }
     }
 
     /// A copy of the sketch with the wall moved, or nil when the outline would fold over itself.
@@ -215,7 +223,7 @@ extension Sketcher {
             let off = (-(s.b.y - s.a.y) * u.x + (s.b.x - s.a.x) * u.y) / s.length * n
             if degrees.truncatingRemainder(dividingBy: 90) != 0, !s.isSlanted { return flash("Use an arrow that goes straight across the wall") }
             if abs(off) < 1e-6 { return flash("That arrow runs along the wall. Use one that goes across it.") }
-            guard let m = moved(sel, by: off) else { return flash("Too far: the outline would fold over itself") }
+            guard let m = moved(sel, by: off) else { return flash(Self.tooFar) }
             change(m.doc)
             selectedSide = m.side
             input = ""
@@ -286,7 +294,7 @@ extension Sketcher {
         guard let me = doc.area(selectedArea) else { return }
         let ids = outlineOnly ? [me.id] : doc.group(of: me.id, alone: true)
         let areas = doc.areas.filter { ids.contains($0.id) }.map {
-            outlineOnly ? SketchArea(id: $0.id, layer: $0.layer, points: $0.points, level: $0.level) : $0
+            outlineOnly ? SketchArea(id: $0.id, layer: $0.layer, points: $0.points.map { SketchPoint($0.x, $0.y, hidden: $0.hidden) }, level: $0.level) : $0
         }
         let labels = outlineOnly ? [] : doc.labels.filter { $0.layer == me.layer && G.inside($0.point, me.points) }
         placing = Placing(areas: areas, labels: labels, main: me.id, layer: me.layer)
@@ -388,7 +396,7 @@ extension SketchDoc {
     /// Move or turn areas, the labels inside them, and the pen when it rests on one of their corners.
     mutating func transform(_ ids: [Int], _ f: (SketchPoint) -> SketchPoint) {
         let mine = areas.filter { ids.contains($0.id) }, id = layer.id
-        func move(_ p: SketchPoint) -> SketchPoint { let q = f(p); return SketchPoint(G.r6(q.x), G.r6(q.y), hidden: p.hidden) }
+        func move(_ p: SketchPoint) -> SketchPoint { let q = f(p); return p.at(G.r6(q.x), G.r6(q.y)) }
         for i in labels.indices where labels[i].layer == id && mine.contains(where: { G.inside(labels[i].point, $0.points) }) {
             let q = move(labels[i].point)
             labels[i].x = q.x

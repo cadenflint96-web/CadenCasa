@@ -6,7 +6,7 @@ import SwiftUI
 /// The sketcher on the iPhone: bar, sheet, keypad. The rules are in `Sketcher`; this only shows them and passes taps on.
 struct SketchScreen: View {
     var job: JobFolder.Entry, store: SketchStore
-    var back: () -> Void
+    var back: () -> Void, scan: () -> Void, walls: (Sketcher.ScanSetup) -> Void
     @State private var menuOpen = false
     @FocusState private var spot: Spot?
 
@@ -19,7 +19,7 @@ struct SketchScreen: View {
                 ZStack(alignment: .topLeading) {
                     SketchSheet(store.scene)
                     Fingers(store: store).allowsHitTesting(!menuOpen && s.sheet == nil).accessibilityLabel("Sketch").accessibilityAddTraits(.allowsDirectInteraction)
-                    SheetOverlay(store: store, menuOpen: $menuOpen)
+                    SheetOverlay(store: store, menuOpen: $menuOpen, scan: scan, walls: walls)
                 }
                 .onChange(of: geo.size, initial: true) { _, size in store.resize(size) }
             }
@@ -32,7 +32,7 @@ struct SketchScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden()
         .sheet(isPresented: showing(.question)) { QuestionSheet(store: store) }
-        .sheet(isPresented: showing(.totals)) { TotalsSheet(store: store, street: job.job.street) }
+        .sheet(isPresented: showing(.totals)) { TotalsSheet(store: store, street: job.job.street, scan: scan) }
         .onDisappear { store.run { $0.sheet = nil; $0.question = nil } }
     }
 
@@ -80,6 +80,7 @@ struct SketchScreen: View {
 private struct SheetOverlay: View {
     var store: SketchStore
     @Binding var menuOpen: Bool
+    var scan: () -> Void, walls: (Sketcher.ScanSetup) -> Void
     @Environment(\.accessibilityReduceMotion) private var still
 
     private var s: Sketcher { store.s }
@@ -101,7 +102,7 @@ private struct SheetOverlay: View {
             if menuOpen { outside { menuOpen = false }; modes.padding(.leading, 12).padding(.top, 58).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).transition(pop(.topLeading)) }
             if s.sheet == .layers {
                 outside { store.run { $0.sheet = nil } }
-                FloorMenu(store: store).padding(.trailing, 12).padding(.top, 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).transition(pop(.topTrailing))
+                FloorMenu(store: store, scan: scan).padding(.trailing, 12).padding(.top, 8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).transition(pop(.topTrailing))
             }
             if !s.toast.isEmpty {
                 ToastView(text: s.toast, tone: s.toastTone).padding(.top, 118).frame(maxHeight: .infinity, alignment: .top).transition(.opacity)
@@ -189,17 +190,22 @@ private struct SheetOverlay: View {
             side { area(a) }
         } else if s.mode == .modify, let wall = s.side, let key = s.selectedSide {
             side {
-                HStack(spacing: 0) {
-                    step("chevron.left", "Shorten by 0.1 foot") { store.run { $0.nudge(-0.1) } }
-                    Rectangle().fill(Look.line).frame(width: 1)
-                    Text(SketchFormat.length(wall.length)).type(18, .semibold, Look.accent).monospacedDigit().frame(maxWidth: .infinity)
-                    Rectangle().fill(Look.line).frame(width: 1)
-                    step("chevron.right", "Lengthen by 0.1 foot") { store.run { $0.nudge(0.1) } }
-                }
-                .frame(height: 44).plate(22)
-                HStack(spacing: 8) {
-                    Pill(wall.hidden ? "Show number" : "Hide number", size: 13, fills: true) { store.run { $0.setHidden(key, !wall.hidden) } }
-                    Pill("Done", "checkmark", .primary) { store.run { $0.selectedSide = nil; $0.input = "" } }
+                if let t = s.tapeWords { tape(t) }
+                if let w = s.scannedWall { added(w.wall.added) }
+                if !s.scanSaid.isEmpty { Text(s.scanSaid).type(12, .regular, Look.muted).padding(.horizontal, 2) }
+                if s.shownTape == nil {
+                    HStack(spacing: 0) {
+                        step("chevron.left", "Shorten by 0.1 foot") { store.run { $0.nudge(-0.1) } }
+                        Rectangle().fill(Look.line).frame(width: 1)
+                        Text(SketchFormat.length(wall.length)).type(18, .semibold, Look.accent).monospacedDigit().frame(maxWidth: .infinity)
+                        Rectangle().fill(Look.line).frame(width: 1)
+                        step("chevron.right", "Lengthen by 0.1 foot") { store.run { $0.nudge(0.1) } }
+                    }
+                    .frame(height: 44).plate(22)
+                    HStack(spacing: 8) {
+                        Pill(wall.hidden ? "Show number" : "Hide number", size: 13, fills: true) { store.run { $0.setHidden(key, !wall.hidden) } }
+                        Pill("Done", "checkmark", .primary) { store.run { $0.selectedSide = nil; $0.input = "" } }
+                    }
                 }
             }
         } else if let d = s.selectedDimension, let wall = Sketcher.info(s.doc, d) {
@@ -224,6 +230,33 @@ private struct SheetOverlay: View {
             .buttonStyle(Press()).buttonRepeatBehavior(.enabled).accessibilityLabel(what)
     }
 
+    /// The tape next to the scan. Nothing changes until one is picked.
+    @ViewBuilder private func tape(_ t: (title: String, detail: String, keep: String)) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(t.title).type(14, .semibold).monospacedDigit()
+            Text(t.detail).type(12, .regular, Look.ink2)
+        }
+        .padding(.horizontal, 2).padding(.top, 2).padding(.bottom, 4)
+        .accessibilityElement(children: .combine)
+        HStack(spacing: 8) {
+            Pill(t.keep, size: 13, fills: true) { store.run { $0.keepScan() } }
+            Pill("Use tape", nil, .primary, size: 13, fills: true) { store.run { $0.useTape() } }
+        }
+    }
+
+    private func added(_ w: WallAdded) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Wall added").type(12, .regular, Look.muted)
+                Text(s.addedText).type(12, .semibold).monospacedDigit()
+            }
+            .fixedSize()
+            .accessibilityElement(children: .combine)
+            Segments(choices: WallAdded.allCases.map { ($0, $0.title) }, on: w, height: 34, size: 12.5, fills: true) { v in store.run { $0.setAdded(v) } }
+        }
+        .padding(.leading, 4)
+    }
+
     @ViewBuilder private func area(_ a: SketchArea) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(a.name).type(14, .semibold).lineLimit(1)
@@ -231,6 +264,15 @@ private struct SheetOverlay: View {
             Text(SketchFormat.area(store.report.relations.net[a.id] ?? 0) + " sq ft").type(12, .regular, Look.muted).monospacedDigit().fixedSize()
         }
         .padding(.horizontal, 2)
+        if let u = s.wallSetup(area: a.id), let mark = a.scan, !s.askingCopy {
+            HStack(spacing: 8) {
+                Text(mark.title).type(12, .regular, Look.muted).monospacedDigit().lineLimit(1)
+                Spacer(minLength: 0)
+                Button { walls(u) } label: { Text("Change").type(12.5, .medium, Look.accent).padding(.horizontal, 8).frame(height: 44).contentShape(.rect) }
+                    .buttonStyle(Press()).accessibilityLabel("Change the walls").padding(.vertical, -12).padding(.trailing, -8)
+            }
+            .padding(.horizontal, 2)
+        }
         let along = s.touchingCount
         if along > 0, !s.askingCopy {
             Segments(choices: [(true, "Moves alone"), (false, "With \(along) touching")], on: s.alone, height: 34, size: 12.5, fills: true) { v in store.run { $0.alone = v } }
@@ -362,7 +404,7 @@ private struct AngleCard: View {
 
 /// Floors, and whether the others show through.
 private struct FloorMenu: View {
-    var store: SketchStore
+    var store: SketchStore, scan: () -> Void
 
     var body: some View {
         let s = store.s
@@ -383,7 +425,12 @@ private struct FloorMenu: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
             Button { store.run { $0.addLayer() } } label: {
-                HStack(spacing: 10) { Image(systemName: "plus").type(14, .medium, Look.accent); Text("Add Level \(s.doc.layers.count + 1)").type(14, .medium, Look.accent); Spacer() }
+                HStack(spacing: 10) { Image(systemName: "plus").type(14, .medium, Look.accent).frame(width: 16); Text("Add Level \(s.doc.layers.count + 1)").type(14, .medium, Look.accent); Spacer() }
+                    .padding(.horizontal, 10).frame(height: 44)
+            }
+            .buttonStyle(Press())
+            Button { store.run { $0.sheet = nil }; scan() } label: {
+                HStack(spacing: 10) { Image(systemName: "viewfinder").type(14, .medium, Look.accent).frame(width: 16); Text(s.scanButton).type(14, .medium, Look.accent); Spacer() }
                     .padding(.horizontal, 10).frame(height: 44)
             }
             .buttonStyle(Press())

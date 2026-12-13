@@ -3,11 +3,14 @@ import CadenCasaCore
 import CadenCasaSketch
 import SwiftUI
 
-enum Screen: Hashable { case job, sketch }
+enum Screen: Hashable { case job, sketch, scan }
 
 struct PhoneRoot: View {
     @Environment(JobLibrary.self) private var library
     @State private var path: [Screen] = []
+    /// The questions before a scan, or about the walls of one.
+    @State private var setup: Sketcher.ScanSetup?
+    @State private var cantScan = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -15,12 +18,23 @@ struct PhoneRoot: View {
                 .navigationDestination(for: Screen.self) { screen in
                     if let job = library.open, let sketch = library.sketch {
                         switch screen {
-                        case .job: JobScreen(job: job, sketch: sketch) { path.append(.sketch) }
-                        case .sketch: SketchScreen(job: job, store: sketch) { path.removeLast() }
+                        case .job: JobScreen(job: job, sketch: sketch, draw: { path.append(.sketch) }, scan: { scan(sketch) })
+                        case .sketch: SketchScreen(job: job, store: sketch, back: { path.removeLast() }, scan: { scan(sketch) }, walls: { setup = $0 })
+                        case .scan: ScanScreen(store: sketch, setup: $setup, save: { library.save() }) { toSketch in path = toSketch ? [.job, .sketch] : [.job] }
                         }
                     }
                 }
         }
+        .sheet(item: $setup) { u in
+            SetupSheet(u: u) { done in
+                setup = nil
+                guard let done, let sketch = library.sketch else { return }
+                sketch.run { $0.use(done) }
+                library.save()
+                if done.purpose == .start, sketch.s.doc.scan != nil { path.append(.scan) }
+            }
+        }
+        .alert("This iPhone can’t scan rooms", isPresented: $cantScan) {} message: { Text("Scanning needs an iPhone Pro with a LiDAR scanner. You can still type in the measurements.") }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .onChange(of: path) { _, new in
             guard new.isEmpty else { return }
@@ -30,6 +44,11 @@ struct PhoneRoot: View {
         }
         // a file opened from outside shows its job
         .onChange(of: library.openID) { _, id in if id != nil, path.isEmpty { path = [.job] } }
+    }
+
+    /// Asks what is scanned, or goes on with the scan that waits.
+    private func scan(_ sketch: SketchStore) {
+        if sketch.s.doc.scan != nil { path.append(.scan) } else if ScanFlow.isPossible { setup = sketch.s.newScan } else { cantScan = true }
     }
 }
 
@@ -164,7 +183,7 @@ struct Tight: LabelStyle {
 
 struct JobScreen: View {
     var job: JobFolder.Entry, sketch: SketchStore
-    var draw: () -> Void
+    var draw: () -> Void, scan: () -> Void
     @FocusState private var spot: Spot?
 
     var body: some View {
@@ -176,6 +195,7 @@ struct JobScreen: View {
                     Text(line).type(14, .regular, Look.muted)
                 }
                 .padding(.horizontal, 4)
+                ForEach(sketch.report.warnings.filter { $0.target == .scan }) { w in WarningRow(title: w.title, detail: w.detail, button: w.button, action: scan) }
                 if drawn { plan(doc); areas; details } else { details; plan(doc) }
             }
             .padding(.horizontal, 12)
@@ -236,7 +256,7 @@ struct JobScreen: View {
     private var areas: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Areas").type(13, .semibold).accessibilityAddTraits(.isHeader)
-            ForEach(sketch.report.warnings) { w in
+            ForEach(sketch.report.warnings.filter { $0.target != .scan }) { w in
                 WarningRow(title: w.title, detail: w.detail, button: w.button) { draw(); sketch.run { $0.follow(w.target) } }
             }
             HStack(alignment: .firstTextBaseline) {
@@ -263,18 +283,32 @@ struct JobScreen: View {
     }
 
     private func bar(_ doc: SketchDoc) -> some View {
-        HStack {
-            ShareLink(item: SketchPDF(job: job.job), preview: SharePreview(SketchPDF.name(job.job))) { PillLabel("Export PDF", "doc") }
-                .buttonStyle(Press())
-                .disabled(doc.areas.isEmpty)
-                .opacity(doc.areas.isEmpty ? 0.45 : 1)
-            Spacer()
-            Pill(doc.isStarted ? "Open sketch" : "Start sketch", "pencil", .primary, size: 15, action: draw)
+        let drawn = !doc.areas.isEmpty
+        return Group {
+            if drawn {
+                // on a narrow iPhone "Export PDF" gets shorter, so the main button never loses letters
+                ViewThatFits(in: .horizontal) { buttons(doc, pdf: "Export PDF"); buttons(doc, pdf: "PDF") }
+            } else {
+                HStack(spacing: 8) {
+                    Pill("Scan", "viewfinder", size: 15, fills: true, action: scan).accessibilityLabel(sketch.s.scanButton)
+                    Pill(doc.isStarted ? "Open sketch" : "Start sketch", "pencil", .primary, size: 15, fills: true, action: draw)
+                }
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
         .background(.white)
         .overlay(alignment: .top) { Hairline() }
+    }
+
+    private func buttons(_ doc: SketchDoc, pdf: String) -> some View {
+        HStack(spacing: 0) {
+            ShareLink(item: SketchPDF(job: job.job), preview: SharePreview(SketchPDF.name(job.job))) { PillLabel(pdf, "doc") }.buttonStyle(Press()).accessibilityLabel("Export PDF")
+            Pill("Scan", "viewfinder", action: scan).accessibilityLabel(sketch.s.scanButton).padding(.leading, 8)
+            Spacer(minLength: 8)
+            Pill("Open sketch", "pencil", .primary, size: 15, action: draw)
+        }
     }
 }
 #endif

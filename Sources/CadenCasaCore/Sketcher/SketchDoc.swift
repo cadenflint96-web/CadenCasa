@@ -2,11 +2,12 @@ import Foundation
 
 // What the sketcher saves. Feet, x to the right, y up. Taped lengths are exterior, so nothing is ever added to them.
 
-/// A corner. `hidden` belongs to the wall that starts here: its measurement is not printed.
+/// A corner. `hidden` and `scanned` belong to the wall that starts here: its measurement is not printed; it came from a scan.
 public struct SketchPoint: Codable, Hashable, Sendable {
     public var x: Double
     public var y: Double
     public var hidden: Bool
+    public var scanned: ScannedWall?
 
     public init(_ x: Double, _ y: Double, hidden: Bool = false) {
         self.x = x
@@ -14,13 +15,22 @@ public struct SketchPoint: Codable, Hashable, Sendable {
         self.hidden = hidden
     }
 
-    private enum CodingKeys: String, CodingKey { case x, y, hidden }
+    /// The same corner, with everything its wall remembers, in another spot.
+    func at(_ x: Double, _ y: Double) -> SketchPoint {
+        var p = self
+        p.x = x
+        p.y = y
+        return p
+    }
+
+    private enum CodingKeys: String, CodingKey { case x, y, hidden, scanned }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         x = try c.decode(Double.self, forKey: .x)
         y = try c.decode(Double.self, forKey: .y)
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
+        scanned = try c.decodeIfPresent(ScannedWall.self, forKey: .scanned)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -28,6 +38,7 @@ public struct SketchPoint: Codable, Hashable, Sendable {
         try c.encode(x, forKey: .x)
         try c.encode(y, forKey: .y)
         if hidden { try c.encode(true, forKey: .hidden) }
+        try c.encodeIfPresent(scanned, forKey: .scanned)
     }
 }
 
@@ -94,9 +105,11 @@ public struct SketchArea: Codable, Hashable, Sendable, Identifiable {
     public var name: String
     /// A cut left this area in two parts before it had a type: answering for `twin` answers for this one too.
     public var twin: Int?
+    /// Set when the outline came from a scan. Nil when it was drawn.
+    public var scan: AreaScan?
 
     public init(id: Int, layer: String, points: [SketchPoint], scope: SketchScope? = nil, finish: SketchFinish? = nil,
-                level: Int? = nil, kind: String = "", name: String = SketchArea.untyped, twin: Int? = nil) {
+                level: Int? = nil, kind: String = "", name: String = SketchArea.untyped, twin: Int? = nil, scan: AreaScan? = nil) {
         self.id = id
         self.layer = layer
         self.points = points
@@ -106,6 +119,7 @@ public struct SketchArea: Codable, Hashable, Sendable, Identifiable {
         self.kind = kind
         self.name = name
         self.twin = twin
+        self.scan = scan
     }
 
     public static let untyped = "No type yet"
@@ -191,6 +205,11 @@ public struct SketchDoc: Codable, Hashable, Sendable {
     public var areas: [SketchArea]
     public var labels: [SketchLabel]
     public var gapNotes: [SketchGapNote]
+    /// A scan that is not in the sketch yet. It is in no total.
+    public var scan: LevelScan?
+    /// What was answered for the last scan of this job: the next one starts from it.
+    public var home: HomeKind?
+    public var wall: Double?
 
     public init(nextID: Int = 100, layerIndex: Int = 0, layers: [SketchLayer] = [SketchLayer(id: "L1", name: "Level 1", level: 1)],
                 areas: [SketchArea] = [], labels: [SketchLabel] = [], gapNotes: [SketchGapNote] = []) {
@@ -202,7 +221,7 @@ public struct SketchDoc: Codable, Hashable, Sendable {
         self.gapNotes = gapNotes
     }
 
-    private enum CodingKeys: String, CodingKey { case nextID, layerIndex, layers, areas, labels, gapNotes }
+    private enum CodingKeys: String, CodingKey { case nextID, layerIndex, layers, areas, labels, gapNotes, scan, home, wall }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -215,6 +234,9 @@ public struct SketchDoc: Codable, Hashable, Sendable {
               areas.allSatisfy({ a in a.points.count >= 3 && a.points.allSatisfy { $0.x.isFinite && $0.y.isFinite } }) else {
             throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "The sketch has no level or an empty outline."))
         }
+        scan = try c.decodeIfPresent(LevelScan.self, forKey: .scan)
+        home = try c.decodeIfPresent(HomeKind.self, forKey: .home)
+        wall = try c.decodeIfPresent(Double.self, forKey: .wall)
         let top = (areas.map(\.id) + labels.map(\.id)).max() ?? 0
         nextID = max(try c.decodeIfPresent(Int.self, forKey: .nextID) ?? 100, top + 1)
         layerIndex = min(max(try c.decodeIfPresent(Int.self, forKey: .layerIndex) ?? 0, 0), layers.count - 1)

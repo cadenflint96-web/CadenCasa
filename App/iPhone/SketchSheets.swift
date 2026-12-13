@@ -3,32 +3,47 @@ import CadenCasaCore
 import CadenCasaSketch
 import SwiftUI
 
-/// A sheet with a title bar and a foot, as tall as what is in it.
-private struct Panel<Content: View, Foot: View>: View {
-    var title: String, sub: String, close: () -> Void
+/// A sheet with a title bar and a foot, as tall as what is in it. In the title bar: a close button, or a word to press.
+struct Panel<Content: View, Foot: View>: View {
+    var title: String, sub: String, close: (() -> Void)?, side: (title: String, action: () -> Void)?
     @ViewBuilder var content: Content
     @ViewBuilder var foot: Foot
     @State private var tall: CGFloat = 560
+    @State private var footTall: CGFloat = 69
+
+    init(title: String, sub: String, side: (title: String, action: () -> Void)? = nil, close: (() -> Void)? = nil, @ViewBuilder content: () -> Content, @ViewBuilder foot: () -> Foot) {
+        self.title = title
+        self.sub = sub
+        self.side = side
+        self.close = close
+        self.content = content()
+        self.foot = foot()
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).type(15, .semibold).accessibilityAddTraits(.isHeader)
-                    Text(sub).type(12, .regular, Look.muted).monospacedDigit()
+                    if !sub.isEmpty { Text(sub).type(12, .regular, Look.muted).monospacedDigit() }
                 }
                 Spacer()
-                Button(action: close) { Image(systemName: "xmark").type(15, .medium, Look.muted).frame(width: 44, height: 44) }.buttonStyle(Press()).accessibilityLabel("Close")
+                if let side { Button(action: side.action) { Text(side.title).type(13, .medium, Look.accent).padding(.horizontal, 10).frame(height: 44) }.buttonStyle(Press()) }
+                if let close { Button(action: close) { Image(systemName: "xmark").type(15, .medium, Look.muted).frame(width: 44, height: 44) }.buttonStyle(Press()).accessibilityLabel("Close") }
             }
+            .frame(minHeight: 44)
             .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 8)
             .overlay(alignment: .bottom) { Hairline() }
             ScrollView { content.padding(16).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 } }
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollDismissesKeyboard(.interactively)
-            foot.padding(.horizontal, 16).padding(.vertical, 12).background(Look.canvas.ignoresSafeArea(edges: .bottom)).overlay(alignment: .top) { Hairline() }
+            if Foot.self != EmptyView.self {
+                foot.padding(.horizontal, 16).padding(.vertical, 12).background(Look.canvas.ignoresSafeArea(edges: .bottom)).overlay(alignment: .top) { Hairline() }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footTall = $0 }
+            }
         }
         .background(.white)
-        .presentationDetents([.height(tall + 61 + 69)])
+        .presentationDetents([.height(tall + 61 + (Foot.self == EmptyView.self ? 0 : footTall))])
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(20)
         .presentationBackground(.white)
@@ -47,7 +62,7 @@ struct QuestionSheet: View {
         let q = store.s.question ?? last
         Group {
             if let q {
-                Panel(title: "What is this area?", sub: SketchFormat.area(store.report.relations.net[q.id] ?? 0) + " sq ft") { store.run { $0.leaveQuestion() } } content: {
+                Panel(title: "What is this area?", sub: SketchFormat.area(store.report.relations.net[q.id] ?? 0) + " sq ft", close: { store.run { $0.leaveQuestion() } }) {
                     QuestionForm(store: store, q: q, focus: $spot)
                 } foot: { QuestionFoot(store: store, q: q) }
             }
@@ -56,14 +71,31 @@ struct QuestionSheet: View {
     }
 }
 
+/// Level, kind of home and walls: before a scan, or to change them later.
+struct SetupSheet: View {
+    @Environment(JobLibrary.self) private var library
+    @State var u: Sketcher.ScanSetup
+    var done: (Sketcher.ScanSetup?) -> Void
+
+    var body: some View {
+        Panel(title: u.title, sub: "", close: { done(nil) }) { if let s = library.sketch?.s { ScanSetupForm(sketch: s, u: $u) } } foot: {
+            HStack(spacing: 8) {
+                Text(u.stillNeeded).type(12, .medium, Look.warn).frame(maxWidth: .infinity, alignment: .leading)
+                Pill(u.button, nil, .primary, size: 15) { done(u) }.opacity(u.missing.isEmpty ? 1 : 0.5).disabled(!u.missing.isEmpty)
+            }
+        }
+    }
+}
+
 struct TotalsSheet: View {
     var store: SketchStore, street: String
+    var scan: () -> Void
 
     var body: some View {
         let r = store.report, doc = store.s.doc
         Panel(title: "Area totals", sub: street, close: close) {
             VStack(alignment: .leading, spacing: 16) {
-                ForEach(r.warnings) { w in WarningRow(title: w.title, detail: w.detail, button: w.button) { store.run { $0.sheet = nil; $0.follow(w.target) } } }
+                ForEach(r.warnings) { w in WarningRow(title: w.title, detail: w.detail, button: w.button) { store.run { $0.sheet = nil; $0.follow(w.target) }; if w.target == .scan { scan() } } }
                 HStack(alignment: .bottom, spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Living area (GLA)").type(12.5, .regular, Look.muted)

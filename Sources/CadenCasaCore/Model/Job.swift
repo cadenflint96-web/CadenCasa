@@ -53,7 +53,7 @@ public struct Job: Codable, Hashable, Sendable, Identifiable {
 
     /// Nobody has put anything in it yet.
     public var isBlank: Bool {
-        address.isEmpty && orderNumber.isEmpty && notes.isEmpty && structures.isEmpty && sketch?.isStarted != true && (sketch?.labels.isEmpty ?? true)
+        address.isEmpty && orderNumber.isEmpty && notes.isEmpty && structures.isEmpty && sketch?.isStarted != true && (sketch?.labels.isEmpty ?? true) && sketch?.scan == nil
     }
 }
 

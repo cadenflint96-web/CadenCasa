@@ -7,6 +7,8 @@ import SwiftUI
 struct MacPanel: View {
     var job: JobFolder.Entry, store: SketchStore
     var focus: FocusState<Spot?>.Binding
+    /// The walls of a scanned area that are being changed.
+    @State private var walls: Sketcher.ScanSetup?
 
     var body: some View {
         let s = store.s
@@ -53,7 +55,11 @@ struct MacPanel: View {
         return ScrollView {
             VStack(spacing: 12) {
                 picked
-                ForEach(store.warnings) { w in WarningRow(title: w.title, detail: w.detail, button: w.button, small: true) { store.run { $0.follow(w.target) } } }
+                ForEach(store.warnings) { w in
+                    // there is no scanner in a Mac
+                    let scan = w.target == .scan
+                    WarningRow(title: w.title, detail: scan ? w.detail + " Finish it on the iPhone." : w.detail, button: scan ? nil : w.button, small: true) { store.run { $0.follow(w.target) } }
+                }
                 if doc.areas.isEmpty { details; list } else { list; details }
             }
             .padding(12)
@@ -130,6 +136,27 @@ struct MacPanel: View {
                     .frame(height: 36).plate(18)
                     Pill(wall.hidden ? "Show number" : "Hide number", height: 36, size: 13) { store.run { $0.setHidden(key, !wall.hidden) } }.fixedSize().help("H")
                 }
+                if let t = s.tapeWords {
+                    Hairline()
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t.title).type(14, .semibold).monospacedDigit()
+                            Text(t.detail).type(13, .regular, Look.ink2)
+                        }
+                        .accessibilityElement(children: .combine)
+                        HStack(spacing: 8) {
+                            Pill(t.keep, size: 13, fills: true) { store.run { $0.keepScan() } }
+                            Pill("Use tape", nil, .primary, size: 13, fills: true) { store.run { $0.useTape() } }
+                        }
+                    }
+                }
+                if let w = s.scannedWall {
+                    HStack(spacing: 12) {
+                        (Text("Wall added ").foregroundStyle(Look.muted) + Text(s.addedText).fontWeight(.semibold)).type(13).monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
+                        Segments(choices: WallAdded.allCases.map { ($0, $0.title) }, on: w.wall.added, height: 28, fills: true) { v in store.run { $0.setAdded(v) } }.frame(width: 168)
+                    }
+                }
+                if !s.scanSaid.isEmpty { Text(s.scanSaid).type(12, .regular, Look.muted) }
             }
         }
         if let d = s.selectedDimension, let wall = Sketcher.info(s.doc, d) {
@@ -172,6 +199,26 @@ struct MacPanel: View {
                         MacTool("Flip ↕\u{FE0E}", "arrow.up.and.down.righttriangle.up.righttriangle.down", tip: "Flip top to bottom") { store.run { $0.spin(.upDown) } }
                     }
                 }
+                if let now = s.wallSetup(area: a.id), let mark = a.scan { scanned(now, mark) }
+            }
+        }
+    }
+
+    /// "Scanned, 5.5″ walls", and the same questions as before the scan to change them.
+    @ViewBuilder private func scanned(_ now: Sketcher.ScanSetup, _ mark: AreaScan) -> some View {
+        let open = walls?.purpose == now.purpose
+        HStack(spacing: 8) {
+            Text(mark.title).type(13, .regular, Look.muted).monospacedDigit()
+            Spacer(minLength: 0)
+            if !open { Button { walls = now } label: { Text("Change").type(13, .medium, Look.accent).padding(.horizontal, 8).frame(height: 28).contentShape(.rect) }.buttonStyle(Press()).accessibilityLabel("Change the walls").padding(.vertical, -5).padding(.trailing, -8) }
+        }
+        if open, let u = walls {
+            Hairline()
+            ScanSetupForm(sketch: store.s, u: Binding(get: { walls ?? u }, set: { walls = $0 }))
+            HStack(spacing: 8) {
+                Spacer()
+                Pill("Cancel", size: 13) { walls = nil }
+                Pill(u.button, nil, .primary, size: 13) { store.run { $0.use(u) }; walls = nil }.opacity(u.missing.isEmpty ? 1 : 0.5).disabled(!u.missing.isEmpty)
             }
         }
     }

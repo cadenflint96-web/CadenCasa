@@ -69,7 +69,7 @@ extension SketchLayout {
         func say(_ t: String) { for line in wrap(t, width: right - m) { rows.append(TableRow(cells: [(line, m, .left)])) } }
         if !doc.labels.isEmpty { say("Rooms: " + doc.roomCounts + ".") }
         say(ANSIRules.roundingStatement)
-        if !doc.areas.isEmpty { say("Hand-measured (exterior tape).") }
+        for note in doc.sourceNotes { say(note) }
         if !report.warnings.isEmpty {
             rows.append(TableRow(cells: [("Flags", m, .left)], bold: true))
             // on the page the totals are above this note

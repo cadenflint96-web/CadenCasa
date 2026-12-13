@@ -394,13 +394,13 @@ try it.** What differs from the mockup or was not in it:
 ### Round 8: the LiDAR scan (2026-12-13, mockup 6)
 
 Caden: "Let's design the LiDAR scan next." Clickable in the mockup (https://claude.ai/artifact/PCziSggmMoSc2gKWGGnqCD).
-**Not built in the app. Waiting for Caden to try it and approve.** Caden decided two things; everything else below is a proposal.
+**Approved by Caden ("Yes, build it", 2026-12-13) and built into the app.** Not yet tried on a real iPhone; see HANDOFF.md.
 
 **Decided by Caden**
 - A wall shared with a neighbor is measured **to the middle**: half its thickness is added (ANSI-VERIFY #13).
 - **No reminder to tape a wall.** A taped length can still be typed on any scanned wall, whenever Caden likes.
 
-**Proposed: scanning (iPhone only)**
+**Scanning (iPhone only)**
 1. *Start:* Scan on the job page, or "Scan a level" in the sketch's level menu. Export PDF is hidden while nothing is drawn.
 2. *Setup:* level (an empty one, or the next one up), kind of home, outside wall thickness. Nothing is picked for the
    thickness until Caden picks it; then the job remembers both.
@@ -428,7 +428,7 @@ Caden: "Let's design the LiDAR scan next." Clickable in the mockup (https://clau
    not drawn. The level lands on the corner of the level below and can be dragged; that is only for looks. If the level
    already has a sketch, the scan goes next to it and nothing is replaced.
 
-**Proposed: afterwards (iPhone and Mac)**
+**Afterwards (iPhone and Mac)**
 - A scanned area says "Scanned, 5.5″ walls" with Change (kind of home, thickness). Changing it gives exactly what a fresh
   scan with those walls would.
 - A scanned wall has Full / Half / None for what was added to it.
@@ -442,6 +442,19 @@ Caden: "Let's design the LiDAR scan next." Clickable in the mockup (https://clau
 filled → each outside wall moved out by its full thickness, half or nothing → corners rounded to 0.1 ft once. Example from
 the mockup, 21.52' × 35.08' inside, 5.5″ walls: detached 22.4 × 36.0 = 806.4; townhome with both long sides shared
 22.0 × 36.0 = 792.0; condo unit 21.5 × 35.1 = 754.7.
+
+**Added while building** (not in the mockup, small; Caden can veto)
+- The thickness can also be typed, in inches, next to the three presets. The presets are still placeholders.
+- The check page warns when two rooms overlap by more than 3 sq ft ("The overlap counts once…"), and when a room is not next
+  to the others. Both are warnings; nothing is blocked or changed.
+- Removing a scanned room asks first.
+- Room names shrink, go on two lines or are left out so they stay inside their room on the plan.
+- A length number is not printed inside an area that isn't on either side of its wall.
+- The placeholder PDF page says in plain words how it was measured: scanned with an iPhone plus which outside walls, half for a
+  wall shared with a neighbor, how many walls were set by tape. Text only; the page design still waits on section 12.
+
+**Known limit:** the app asks about enclosed spaces and pockets up to about 5 ft wide. A bigger notch at the edge, such as a whole
+bath that was forgotten, shows on the plan but is not asked about.
 
 **Scanner facts that shape the real build**
 - Apple frames RoomPlan around one room of about 30 × 30 ft, about 5 minutes a scan and about 2,000 sq ft merged. Reports
@@ -461,7 +474,7 @@ screens were clicked through in a browser on both pages. The camera is a drawing
 says how well a real scan works.
 
 ## Still to get from Caden
-- Round 8: what to change or approve about the scan, and the real outside wall thicknesses used in the field.
+- Round 8: the real outside wall thicknesses used in the field, and whether bigger notches at the edge should be asked about too.
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
 - ~~Aivre's sub-options under Porch/Patio, Outbuilding and Misc.~~ Got them: `AIVRE-SKETCHER.md`, "Types".
 - ANSI Z765-2021 text for rounding (#9), the garage common wall (#12) and the wall shared with a neighbor (#13).

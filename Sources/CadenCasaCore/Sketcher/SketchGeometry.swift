@@ -145,8 +145,10 @@ public enum SketchGeometry {
     static func reversed(_ pts: [P]) -> [P] {
         let n = pts.count
         return (0..<n).map { j in
-            let q = pts[n - 1 - j]
-            return P(q.x, q.y, hidden: n - 2 - j >= 0 && pts[n - 2 - j].hidden)
+            let q = pts[n - 1 - j], wall = pts[(2 * n - 2 - j) % n]
+            var p = P(q.x, q.y, hidden: n - 2 - j >= 0 && wall.hidden)
+            if let s = wall.scanned { p.scanned = ScannedWall(added: s.added, face: s.faceEnd, faceEnd: s.face, length: s.length, taped: s.taped) }
+            return p
         }
     }
 
@@ -181,15 +183,19 @@ public enum SketchGeometry {
             for w in walls(p) {
                 out.append(w.a)
                 out += q.filter { !near($0, w.a) && !near($0, w.b) && distSeg($0, w.a, w.b) < snap }
-                    .sorted { dist($0, w.a) < dist($1, w.a) }.map { P($0.x, $0.y, hidden: w.a.hidden) }
+                    .sorted { dist($0, w.a) < dist($1, w.a) }.map { w.a.at($0.x, $0.y) }
             }
             return out
         }
-        struct Wall { var f: Int, t: Int, hidden: Bool }
+        struct Wall {
+            var f: Int, t: Int
+            /// The corner that says what is known about this wall.
+            var of: P
+        }
         var nodes = Nodes()
         func numbered(_ p: [P]) -> [Wall] {
             let ids = p.map { nodes.index($0) }
-            return ids.indices.map { Wall(f: ids[$0], t: ids[($0 + 1) % ids.count], hidden: p[$0].hidden) }.filter { $0.f != $0.t }
+            return ids.indices.map { Wall(f: ids[$0], t: ids[($0 + 1) % ids.count], of: p[$0]) }.filter { $0.f != $0.t }
         }
         let a0 = ccw(a), b0 = ccw(b)
         // b's corners first, so both areas end up with exactly the same corner where they meet
@@ -197,7 +203,7 @@ public enum SketchGeometry {
         func same(_ e: Wall, _ list: [Wall]) -> Bool { list.contains { $0.f == e.f && $0.t == e.t } }
         let inner = eb.filter { !same($0, ea) }
         if inner.count == eb.count { return nil }
-        var left = ea.filter { !same($0, eb) } + inner.map { Wall(f: $0.t, t: $0.f, hidden: $0.hidden) }
+        var left = ea.filter { !same($0, eb) } + inner.map { Wall(f: $0.t, t: $0.f, of: P(0, 0, hidden: $0.of.hidden)) }
         func dir(_ e: Wall) -> Double { atan2(nodes.at[e.t].y - nodes.at[e.f].y, nodes.at[e.t].x - nodes.at[e.f].x) }
         var out: [[P]] = []
         while !left.isEmpty {
@@ -214,7 +220,12 @@ public enum SketchGeometry {
                 guard let pick else { return nil }
                 ring.append(left.remove(at: pick))
             }
-            let pts = ring.map { P(nodes.at[$0.f].x, nodes.at[$0.f].y, hidden: $0.hidden) }
+            let pts = ring.map { e -> P in
+                var p = e.of.at(nodes.at[e.f].x, nodes.at[e.f].y)
+                // a wall that was cut is not as long as it was in the scan any more
+                if let s = p.scanned?.length, abs(s - dist(nodes.at[e.f], nodes.at[e.t])) > snap { p.scanned?.length = nil }
+                return p
+            }
             if pts.count >= 3, signedArea(pts) > 0.5 { out.append(pts) }
         }
         return out.sorted { signedArea($0) > signedArea($1) }
@@ -288,7 +299,7 @@ public enum SketchGeometry {
             return m.t * len < snap ? nil : (P(far.x + m.t * (p.x - far.x), far.y + m.t * (p.y - far.y)), false)
         }
         guard let s = meet(prev, a, a1), let e = meet(next, b, b1) else { return nil }
-        let a2 = P(r6(s.p.x), r6(s.p.y), hidden: a.hidden), b2 = P(r6(e.p.x), r6(e.p.y), hidden: b.hidden && !e.jog)
+        let a2 = a.at(r6(s.p.x), r6(s.p.y)), b2 = e.jog ? P(r6(e.p.x), r6(e.p.y)) : b.at(r6(e.p.x), r6(e.p.y))
         if (b2.x - a2.x) * ux + (b2.y - a2.y) * uy < snap { return nil }
         var out: [P] = [], at = ix
         for (i, p) in pts.enumerated() {

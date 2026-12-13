@@ -258,6 +258,12 @@ public struct SketchScene: Sendable {
         for a in mine { add(a.points, closed: true, inward: report.relations.host[a.id] != nil) { .init(area: a.id, wall: $0) } }
         if chain.isOpen { add(chain.points, closed: false, inward: false) { .init(area: nil, wall: $0) } }
         for p in layer.parked { add(p.points, closed: false, inward: false) { _ in nil } }
+        /// The areas on neither side of a wall: its number in there would read as theirs.
+        func others(_ p: SketchPoint, _ q: SketchPoint) -> [[CGPoint]] {
+            let l = G.dist(p, q), m = SketchPoint((p.x + q.x) / 2, (p.y + q.y) / 2), nx = -(q.y - p.y) / l * 0.2, ny = (q.x - p.x) / l * 0.2
+            let sides = [SketchPoint(m.x + nx, m.y + ny), SketchPoint(m.x - nx, m.y - ny)]
+            return mine.filter { a in !sides.contains { G.inside($0, a.points) } }.map { $0.points.map(g.screen) }
+        }
         var seen: [(SketchPoint, SketchPoint)] = []
         // the longest first (areas before lines of the same length, as they were added)
         for (_, e) in edges.enumerated().sorted(by: { $0.element.length != $1.element.length ? $0.element.length > $1.element.length : $0.offset < $1.offset }) {
@@ -268,7 +274,7 @@ public struct SketchScene: Sendable {
             // zoomed in: only walls you can see
             guard let vis = Self.onScreen(Stretch(a: g.screen(e.p), b: g.screen(e.q)), s.canvas) else { continue }
             let text = SketchFormat.length(e.length)
-            let box = Self.seat(vis, nx: e.way * (e.q.y - e.p.y) / e.length, ny: e.way * (e.q.x - e.p.x) / e.length, width(text), 13 * B, lines, taken, s.canvas)
+            let box = Self.seat(vis, nx: e.way * (e.q.y - e.p.y) / e.length, ny: e.way * (e.q.x - e.p.x) / e.length, width(text), 13 * B, lines, taken, s.canvas, foreign: others(e.p, e.q))
             taken.append(box)
             dimensions.append(Dimension(text: text, box: box, isPicked: e.side != nil && s.selectedDimension == e.side, side: e.side))
         }
@@ -334,7 +340,8 @@ public struct SketchScene: Sendable {
     }
 
     /// One measurement: beside the middle of its wall if there is room, else a little along it or further out.
-    static func seat(_ s: Stretch, nx: Double, ny: Double, _ w: Double, _ h: Double, _ walls: [Stretch], _ taken: [Box], _ size: CGSize) -> Box {
+    static func seat(_ s: Stretch, nx: Double, ny: Double, _ w: Double, _ h: Double, _ walls: [Stretch], _ taken: [Box], _ size: CGSize, foreign: [[CGPoint]] = []) -> Box {
+        func isForeign(_ x: Double, _ y: Double) -> Bool { let f = SketchPoint(x, y); return foreign.contains { G.inside(f, $0.map { SketchPoint($0.x, $0.y) }) } }
         let p = s.a, q = s.b, half = abs(nx) * w / 2 + abs(ny) * h / 2
         var best = Box(x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, w: w, h: h), least = Double.infinity
         func look(_ along: [Double], _ outs: [Double], _ extra: Double?) {
@@ -347,6 +354,7 @@ public struct SketchScene: Sendable {
                         if r.x - w / 2 < 2 || r.x + w / 2 > size.width - 2 || r.y - h / 2 < 2 || r.y + h / 2 > size.height - 2 { k += 900 }
                         for z in taken { let v = r.overlap(z); if v > 0 { k += 500 + v * 10 } }
                         for z in walls where r.isCrossed(by: z) { k += 60 }
+                        if k < least, isForeign(r.x, r.y) { k += 120 }
                         if k < least { least = k; best = r }
                     }
                 }
