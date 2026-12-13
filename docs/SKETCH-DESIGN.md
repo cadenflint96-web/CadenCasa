@@ -118,6 +118,38 @@ Tracked in the conversation rounds; answers recorded below.
 - **Job list:** address, date, total GLA.
 - **Look:** light mode only.
 
+### Round 3: the best of TOTAL and Aivre (2026-12-12)
+Caden approved all 20 items of `AIVRE-SKETCHER.md` Part 1 ("Yes, all of them"). These are decisions for the drawing
+screen. They do not decide the PDF page. Numbers match that table.
+
+Drawing
+- (1) Two taped legs make one angled wall: 10 down, 9 left, enter = 13.5'.
+- (2) The angle key asks for the **turn from the last wall** (starts at 30°), then one of two directions on a picture.
+  Flip gives the other angle (150°). This replaces the compass angles in mockup 1.
+- (3) Tapping a red dot aims a wall at it. It still waits for enter.
+- (4) A blue dot repeats the last angled wall: same turn, same length.
+- (5) While drawing: feet left to the start, the right-angle mark, and a dotted line back to the start with its length.
+  Corner angles show only when the corner is not square.
+- (6) In Cursor, a number and an arrow move exactly that far. An arrow alone goes to the next corner.
+- (7) Enter with nothing waiting switches between Draw and Cursor.
+- (8) A garage or porch closes against walls already there (corner garage two walls, porch three).
+
+Types, cut-outs and totals
+- (9) Aivre's full UAD 3.6 lists, with unanswered boxes outlined in red.
+- (10) Open to Below is in the Misc list, and is offered for a box inside an upper floor. Caden confirms it.
+- (11) An area with no type is marked on the sketch and the totals page says so.
+- (12) An area drawn inside the house is always cut out. One that is only partly inside is flagged.
+- (13) Totals keep living and non-living area apart, with a small picture of each shape.
+
+Changing things
+- (14) Move a whole wall: number and arrow, or drag it once it is selected. The shape stays closed.
+- (15) Move an area the same two ways. Touching areas and areas inside it come along.
+- (16) Copy, outline copy, rotate by 45°, flip. Labels always stay upright.
+- (17) Tap a measurement to hide it. Measurements never print on top of each other.
+- (18) Your own text: type it in the label search box.
+- (19) Auto-fit stays; pinch and double-tap are added.
+- (20) Feet and inches: skipped.
+
 ## Mockup 1 (2026-12-12)
 Clickable iPhone mockup (private to Caden): https://claude.ai/artifact/PCziSggmMoSc2gKWGGnqCD
 Covers: job list, TOTAL-style pad and arrows, swipe, gap readout and straight-run Close, UAD-style
@@ -125,15 +157,13 @@ classification sheet, garage cut-out, Modify (0.1 ft steps or type a length), Cu
 favourites and numbering, layers, area totals, undo/redo.
 
 Choices made in the mockup that Caden has not decided yet:
-- Modify on a closed outline: the sides after the edited one keep their lengths, so the outline opens and
-  the gap shows (his "show me the gap" rule). TOTAL does the same (tested 2026-12-12).
-- Angles use compass numbers: 0 right, 90 up, 180 left, 270 down. Type the length, press ang, type the angle, enter.
-  TOTAL's own ang key asks for the turn from the last wall instead (tested 2026-12-12). Caden to choose.
+- ~~Modify on a closed outline opens it and shows the gap~~: approved in Round 3 ("Staying as they are").
+- ~~Angles use compass numbers~~: replaced by the turn from the last wall (Round 3, item 2).
 - Cursor snaps to corners and to the two ends of an open outline; anywhere else rounds to 0.5 ft.
 - Bedrooms and baths are always numbered; other rooms only when there are two or more.
 - Areas outside GLA are tinted light grey on the drawing screen (not a PDF decision).
-- The drawing zooms itself to fit; no pinch zoom yet.
-- Not in the mockup: copy and rotate, Open to Below, LiDAR scan, the Mac layout, the PDF page, the Unit field, levels 5–10.
+- ~~The drawing zooms itself to fit; no pinch zoom yet.~~ Pinch added in mockup 2.
+- Not in the mockup: LiDAR scan, the Mac layout, the PDF page.
 
 ### Mockup 1 feedback (2026-12-12, comment on the mockup)
 - **Every side is length → swipe (or arrow) → enter.** Swiping only shows a preview; enter confirms it.
@@ -156,7 +186,8 @@ Caden wants both, plus:
 
 Mockup choices still to confirm:
 - ~~Off-axis corners as extra stops on the same arrow~~: replaced, see below.
-- The angle shown is measured from level (0–90°), whole degrees, like TOTAL's 85°.
+- ~~The angle shown is measured from level (0–90°), whole degrees, like TOTAL's 85°.~~ In mockup 2 it is the turn from
+  the last wall, the same number the angle key asks for.
 - In Cursor mode, an arrow jumps to the nearest corner within 45° of that direction. Tapping puts the
   cursor on a corner (or the nearest half foot). "Draw from here", enter, or just typing a length starts
   drawing.
@@ -178,6 +209,33 @@ Caden confirmed (2026-12-12):
 
 Side effect to watch: a sideways swipe on a waiting side always looks for a corner first. It turns the side
 only when there is no corner that way. To re-aim a side swiped the wrong way, delete the length and start over.
+
+## Mockup 2 (2026-12-12)
+Same link as mockup 1. It has items 1 to 19 of Round 3. Checked by 104 hand-worked cases and by clicking through it.
+Hand answers worth turning into unit tests when the real editor is built:
+
+| Case | Answer |
+|---|---|
+| 30×20 house; 10×10 corner garage, 5×4 Open to Below and 4×3 storage inside | GLA 600 − 100 − 20 − 12 = **468** |
+| 10 right, 10 down, 9 left, up bent onto the start | **95** sq ft |
+| 10 down and 9 left as one wall | **13.5'** |
+| 10 right, then 10 at a 30° turn | **18.7'** and **5'** back to the start |
+| Eight 10' walls at 45° turns | **482.8** sq ft |
+| 8 wide × 10 deep, with an 8' wall moved out 2' | **96** sq ft |
+| 10×6 deck half over a 30×20 house | house **570**, and a flag |
+| 10.1 × 9.9 | **99.99** sq ft, and the labels still read 10.1' and 9.9' |
+
+Small choices made in mockup 2 that Caden has not confirmed:
+- Only two answers are filled in ahead of time, and both still need Save: the first area on a level starts as Above
+  Grade, Finished; a box inside an upper floor starts as Open to Below.
+- "Later" closes the type sheet and leaves the area marked as having no type.
+- A box inside the house moves by itself. A button on the card switches between "Moves with" and "Moves alone".
+- "Same spot" puts a copied floor straight above the one it came from.
+- Moving a house wall does not take a touching porch with it. Pushed into the porch, the overlap is flagged. Pulled
+  away, the gap is not.
+- Open to Below and Non Calculated Area are listed under "Cut out, not floor area".
+- A name too long for a small area goes onto two lines.
+- The card for a selected wall or area sits at the bottom right, beside the arrows.
 
 ## Still to get from Caden
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.

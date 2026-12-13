@@ -1,14 +1,12 @@
 # How TOTAL's iPhone sketcher works
 
 Tested by hand on 2026-12-12 in Caden's practice file ("Claude Test") through iPhone Mirroring. This is the
-reference for copying TOTAL's drawing into CadenCasa. Part 1 is what Caden still has to choose. Part 2 is how
-TOTAL behaves. Part 3 is what was not tested.
-
-Nothing in "Suggestion" is decided until it is copied into `SKETCH-DESIGN.md` under a date.
+reference for copying TOTAL's drawing into CadenCasa. Part 1 was replaced by the approved list in
+`AIVRE-SKETCHER.md`. Part 2 is how TOTAL behaves. Part 3 is what was not tested.
 
 ## Part 1: keep, change or skip
 
-**Replaced 2026-12-12** by the combined TOTAL and Aivre list in `AIVRE-SKETCHER.md` Part 1. Caden approves that one.
+**Replaced 2026-12-12** by the combined TOTAL and Aivre list in `AIVRE-SKETCHER.md` Part 1, which Caden approved the same day.
 
 Mockup = the clickable iPhone mockup linked in `SKETCH-DESIGN.md`.
 
