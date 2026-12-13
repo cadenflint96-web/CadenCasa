@@ -170,8 +170,10 @@ public enum SketchGeometry {
         while i < out.count, out.count >= 3 {
             let a = out[(i - 1 + out.count) % out.count], p = out[i], b = out[(i + 1) % out.count]
             let ux = p.x - a.x, uy = p.y - a.y, vx = b.x - p.x, vy = b.y - p.y, long = max(hypot(ux, uy), hypot(vx, vy))
+            // out and back leaves the same spot twice: the second one starts the wall that goes on from there
+            if hypot(ux, uy) < 1e-4 { out.remove(at: (i - 1 + out.count) % out.count); i = 0; continue }
             // back the same way, with the shorter wall less than an eighth of an inch off the longer one
-            if long < 1e-9 || (ux * vx + uy * vy < 0 && abs(ux * vy - uy * vx) / long < 0.01) { out.remove(at: i); i = 0 } else { i += 1 }
+            if (ux * vx + uy * vy < 0 && abs(ux * vy - uy * vx) / long < 0.01) { out.remove(at: i); i = 0 } else { i += 1 }
         }
         return out
     }

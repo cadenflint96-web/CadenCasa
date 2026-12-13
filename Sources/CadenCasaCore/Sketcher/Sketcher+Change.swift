@@ -254,7 +254,10 @@ extension Sketcher {
     public mutating func deleteArea() {
         guard let id = selectedArea, let me = doc.area(id) else { return }
         let touching = doc.onLayer(me.layer).contains { $0.id != id && G.touch($0.points, me.points) }
-        edit { $0.areas.removeAll { $0.id == id } }
+        edit {
+            $0.areas.removeAll { $0.id == id }
+            $0.sweepGaps()
+        }
         selectedArea = nil
         askingCopy = false
         if touching { flash("Deleted. The areas next to it keep their shape.") }

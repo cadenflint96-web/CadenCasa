@@ -443,6 +443,13 @@ final class SketchEditingTests: XCTestCase {
         c.wall(2, right); c.s.closeStraight()
         XCTAssertEqual(c.gla, "560.0")
         XCTAssertEqual(c.dims, ["20'", "20'", "28'", "28'"])
+        // 20' too far, and back in two steps
+        let e = SketchBench()
+        for (n, way) in [(30, right), (20, up), (30, left), (20, left), (10, right), (10, right), (20, down)] as [(Int, Double)] { e.wall(n, way) }
+        e.s.saveAnswer()
+        XCTAssertEqual(e.gla, "600.0")
+        XCTAssertEqual(e.last.points.count, 4)
+        XCTAssertEqual(e.dims, ["20'", "20'", "30'", "30'"])
         // a real jog stays
         let d = SketchBench()
         for (n, way) in [(30, right), (20, up), (10, left), (2, up), (20, left), (22, down)] as [(Int, Double)] { d.wall(n, way) }
