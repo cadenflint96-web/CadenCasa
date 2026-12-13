@@ -84,8 +84,10 @@ While a shape is open:
 
 ### Swiping or tapping an arrow with no number
 - Goes to the first spot that way that lines up with a corner. The same swipe again goes to the next one.
-- A sideways swipe then bends the waiting wall onto a corner that is off the line. Box example (R 10, D 10, L 9,
-  up, left): 10.1', 84°, legs 10' and 1'. Enter closes it at 95 sq ft. This is the rule Caden described.
+- **Every swipe moves the end of the waiting wall from where it is now** (tested again 2026-12-12). It goes to the next
+  spot that way that lines up with a corner, so up, right, down walks around the sketch. The start of the wall stays put.
+- That is why a sideways swipe bends a wall onto a corner that is off the line. Box example (R 10, D 10, L 9, up, left):
+  10.1', 84°, legs 10' and 1'. Enter closes it at 95 sq ft.
 - In Place Cursor, a swipe with no number does nothing.
 
 ### Angles
@@ -133,7 +135,8 @@ CadenCasa already differs here by decision: Aivre's UAD 3.6 choices instead of t
 - **Tap inside an area:** it turns yellow, with Copy, Define (reopens the name page), Area Labels, Line Labels, Info
   and rotate (45° steps).
   - Dragging snaps left-right and up-down separately to other areas' corners and walls.
-  - Areas that touch move and rotate with it. Areas that stand apart do not.
+  - Areas that touch move and rotate with it. Areas that stand apart do not. (Tried both ways 2026-12-12: moving the house
+    brought its touching patio along; moving the garage left the house where it was.)
   - Copy asks for the whole area or just the outline, then says to long-press where it should go.
 - **Tap a label:** only the label is selected, and it can be turned.
 
@@ -152,6 +155,14 @@ Tested on a 30' × 20' house (600 sq ft). All figures match the hand math.
 
 - The first side ran along the house wall. TOTAL then split that wall's label in two (10' and 10').
 - For CadenCasa's own test of this: 600 − 100 − 20 − 12 = **468**.
+
+**The garage becomes its own space** (tested 2026-12-12 on a 35' × 50' house with a 20' × 20' corner missing, 1,450 sq ft):
+- One 20' line from the inside corner to the right wall is enough. Enter splits the house at once and opens the name page
+  for the garage.
+- House 35' × 30' = 1,050. Garage 20' × 20' = 400. The 50' wall is now 30' on the house and 20' on the garage.
+- The house keeps a corner where the garage starts, so its bottom wall reads 15' and 20'. The shared wall shows 20' on
+  both sides. Selecting either area highlights only its own shape.
+- Deleting the garage leaves the house at 1,050. The garage's space does not come back.
 
 ### Totals page ("..." menu, Info)
 - Switches between Current Page and All Pages. Living and non-living are listed apart, one line per area, with the
