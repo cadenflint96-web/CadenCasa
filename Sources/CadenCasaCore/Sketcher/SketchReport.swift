@@ -99,7 +99,7 @@ public struct SketchReport: Sendable {
             Warning(title: "An outline on \($0.name) isn’t closed", detail: "It is not in any total until it closes.", target: .openOutline(layer: $0.layerIndex))
         }
         if let s = doc.scan {
-            list.append(Warning(title: "The scan of Level \(s.level) isn’t finished", detail: "\(s.roomCount) saved. It is in no total yet.", target: .scan))
+            list.append(Warning(title: "The scan of Level \(s.level) isn’t finished", detail: "\(s.roomCount) saved\(s.unnamed == nil ? "" : ", one more needs a label"). It is in no total yet.", target: .scan))
         }
         warnings = list
     }

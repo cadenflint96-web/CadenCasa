@@ -405,6 +405,7 @@ final class ScanSketchTests: XCTestCase {
         let back = try JobFolder.job(from: JobFolder.data(of: Job(sketch: b.doc))).sketch!
         XCTAssertEqual(back.scan?.unnamed, UnnamedRoom(room: rooms[1]))
         XCTAssertEqual(back.scan?.roomCount, "1 room")
+        XCTAssertEqual(b.report.warnings.map(\.detail), ["1 room saved, one more needs a label. It is in no total yet."])
         b.s.addRoom(rooms[1])
         XCTAssertNil(b.doc.scan?.unnamed)
         XCTAssertEqual(b.doc.scan?.rooms.count, 2)
