@@ -350,7 +350,8 @@ public struct SketchScene: Sendable {
                     for (t, at) in along.enumerated() {
                         let d = side * (half + 4 + out)
                         let r = Box(x: p.x + (q.x - p.x) * at + nx * d, y: p.y + (q.y - p.y) * at + ny * d, w: w, h: h)
-                        var k = extra.map { $0 + hypot(r.x - (p.x + q.x) / 2, r.y - (p.y + q.y) / 2) * 0.6 } ?? Double(o * 6 + i * 3 + t)
+                        var k = Double(o * 6 + i * 3 + t)
+                        if let extra { k = extra + hypot(r.x - (p.x + q.x) / 2, r.y - (p.y + q.y) / 2) * 0.6 }
                         if r.x - w / 2 < 2 || r.x + w / 2 > size.width - 2 || r.y - h / 2 < 2 || r.y + h / 2 > size.height - 2 { k += 900 }
                         for z in taken { let v = r.overlap(z); if v > 0 { k += 500 + v * 10 } }
                         for z in walls where r.isCrossed(by: z) { k += 60 }

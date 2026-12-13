@@ -477,7 +477,7 @@ says how well a real scan works.
 ### Round 9: the net on the camera picture (2026-12-13)
 
 Caden: "Is there a way to make it show the same kind of dot grid that CubiCasa uses?", with a screen recording of CubiCasa.
-**Built to match the recording. The first try on Caden's iPhone showed no net; rebuilt the same day (see below), waiting for the second try.**
+**Built to match the recording. Two tries on Caden's iPhone showed no net; the cause of both is known now (see below). Waiting for the third try.**
 
 What the recording shows (73 seconds, one floor of an apartment):
 - Not dots but ARKit's own 3D mesh as a wireframe: thin green triangles, 2 to 3 inches wide, one pixel thick. From a step back it
@@ -490,11 +490,19 @@ In CadenCasa: the same net in the same green, with white lines around the walls 
 only something to look at; no measurement comes from it. After "Scan again" the net starts over.
 
 **First try (Caden): no net; lined up "for the most part but not as well as CubiCasa"; sizes "appear to be" right.** The note on
-the iPhone showed why: RoomPlan turns ARKit's mesh off when it starts, but the LiDAR depth keeps coming. So now:
+the iPhone showed why: RoomPlan turns ARKit's mesh off when it starts. So now:
 - The app weaves the net itself from the LiDAR depth, 2⅜ inch mesh, up to about 16 ft.
 - The app draws the camera picture, the net and the white lines together in one view instead of laying the net over Apple's scan
   view. They can't drift apart on the screen any more. The white lines are the app's own now, not Apple's.
 - Two scans of the same room before and after the first version agree within 0.15 ft.
+
+**Second try: no net either.** RoomPlan replaces all of ARKit's settings when it starts, so the depth was off as well (259 of 259
+pictures came without). So now:
+- The app asks ARKit for the depth again as soon as RoomPlan runs, and leaves RoomPlan's other settings alone. Caden's separate
+  Casa Grid copy does the same and got depth on 883 of 892 pictures on the same iPhone, with RoomPlan still finding walls.
+- Until depth comes, or if it never does, the net is woven over the walls, floor and furniture RoomPlan has found, only where the
+  camera looked at them from within 16 ft, and not across openings and open doors. This can't show that a sofa hides a spot
+  RoomPlan never saw, so it is the stopgap and not the rule.
 
 **RoomPlan or ARKit?** Caden asked whether to use ARKit instead, as CubiCasa does. Both are used: ARKit gives the picture and the
 LiDAR depth for the net, RoomPlan
