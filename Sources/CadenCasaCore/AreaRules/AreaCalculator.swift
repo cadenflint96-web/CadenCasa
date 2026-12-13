@@ -190,12 +190,6 @@ public enum AreaCalculator {
     }
 
     static func fmt(_ v: Double) -> String { String(format: "%.1f", v) }
-    static func fmtArea(_ v: Double) -> String {
-        let f = NumberFormatter()
-        f.numberStyle = .decimal
-        f.minimumFractionDigits = 1
-        f.maximumFractionDigits = 1
-        f.locale = Locale(identifier: "en_US")
-        return f.string(from: NSNumber(value: v)) ?? String(format: "%.1f", v)
-    }
+    /// Written by the same rule as the row it belongs to.
+    static func fmtArea(_ v: Double) -> String { SketchFormat.area(v) }
 }

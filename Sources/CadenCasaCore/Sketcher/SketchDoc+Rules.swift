@@ -13,8 +13,10 @@ public struct SketchRelations: Sendable {
     /// The smallest area each one sits completely inside.
     public var host: [Int: Int] = [:]
     public var parts: [Part] = []
-    /// Outlines that cross over themselves: their square feet can't be trusted.
+    /// Outlines that cross or lie over themselves: their square feet can't be trusted.
     public var crossed: [Int] = []
+    /// Areas that lose all of their floor to what lies over them.
+    public var covered: [Int] = []
 }
 
 public struct SketchGap: Hashable, Sendable {
@@ -64,7 +66,10 @@ extension SketchDoc {
                 let sh = Self.shared(c.points, a.points)
                 if sh > 0.1, sh < c.size - 0.1 { out.parts.append(.init(id: c.id, over: a.id, squareFeet: sh, of: c.size)) }
             }
-            if G.selfCrosses(a.points, closed: true) { out.crossed.append(a.id) }
+            // an outline that meets itself in a corner or runs along its own wall crosses nothing, but then the floor it
+            // goes around is not what its corners add up to
+            if G.selfCrosses(a.points, closed: true) || abs(mine - G.uncovered(a.points, by: [])) > 0.1 { out.crossed.append(a.id) }
+            else if mine > 0.1, out.net[a.id]! < 0.1 { out.covered.append(a.id) }
         }
         return out
     }

@@ -174,7 +174,8 @@ public enum SketchGeometry {
     }
 
     /// Outline `a` with outline `b`, which lies inside it against a wall, taken out. Gives the outline (or outlines) that
-    /// are left, biggest first, or nil when `b` touches no wall of `a`: then there is a hole, and `a` keeps its outline.
+    /// are left, biggest first, or nil when `b` touches no wall of `a`: then there is a hole, and `a` keeps its outline. It
+    /// keeps it too when the parts would not add up, as with a wall that lies a hair beside another.
     static func minus(_ a: [P], _ b: [P]) -> [[P]]? {
         func ccw(_ p: [P]) -> [P] { signedArea(p) < 0 ? reversed(p) : p }
         // every corner of the other outline that sits on one of these walls becomes a corner here too
@@ -205,7 +206,7 @@ public enum SketchGeometry {
         if inner.count == eb.count { return nil }
         var left = ea.filter { !same($0, eb) } + inner.map { Wall(f: $0.t, t: $0.f, of: P(0, 0, hidden: $0.of.hidden)) }
         func dir(_ e: Wall) -> Double { atan2(nodes.at[e.t].y - nodes.at[e.f].y, nodes.at[e.t].x - nodes.at[e.f].x) }
-        var out: [[P]] = []
+        var out: [[P]] = [], sum = 0.0
         while !left.isEmpty {
             var ring = [left.removeFirst()]
             while ring[ring.count - 1].t != ring[0].f {
@@ -226,8 +227,10 @@ public enum SketchGeometry {
                 if let s = p.scanned?.length, abs(s - dist(nodes.at[e.f], nodes.at[e.t])) > snap { p.scanned?.length = nil }
                 return p
             }
+            sum += signedArea(pts)
             if pts.count >= 3, signedArea(pts) > 0.5 { out.append(pts) }
         }
+        if abs(sum - uncovered(a, by: [b])) > 0.1 { return nil }
         return out.sorted { signedArea($0) > signedArea($1) }
     }
 

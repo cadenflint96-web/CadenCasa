@@ -92,6 +92,9 @@ public struct SketchReport: Sendable {
         list += rel.crossed.map {
             Warning(title: "\(name($0)) crosses over itself", detail: "Its square feet can’t be trusted until the walls are fixed.", target: .area($0))
         }
+        list += doc.areas.filter { $0.scope != nil && rel.covered.contains($0.id) }.map {
+            Warning(title: "Nothing is left of \($0.name)", detail: "Other areas lie over all of its \(sq($0.size)), so it counts for nothing. Check the walls.", target: .area($0.id))
+        }
         list += doc.openOutlines.map {
             Warning(title: "An outline on \($0.name) isn’t closed", detail: "It is not in any total until it closes.", target: .openOutline(layer: $0.layerIndex))
         }
