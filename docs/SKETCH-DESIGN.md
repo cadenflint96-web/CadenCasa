@@ -3,6 +3,9 @@
 Working notes for the UI/sketch design. Decisions get copied into PROJECT_BRIEF.md §12 once settled.
 Nothing here is decided until it is under **Decisions** with a date.
 
+**How TOTAL behaves, tested by hand:** see `TOTAL-SKETCHER.md`. It also lists what Caden still has to choose.
+Where it disagrees with the notes from recordings below, it wins.
+
 ## Reference material received
 
 ### 1. Keypad sketcher on iPhone (believed to be a la mode TOTAL Sketch), recording 2026-12-12 15:06
@@ -103,8 +106,8 @@ Tracked in the conversation rounds; answers recorded below.
 - **Fixing a wrong side (TOTAL, recording 2026-12-12 15:32):** tool menu → Modify → tap the side. It turns
   teal and a bar appears: Label on/off, angle (e.g. 270) with rotate buttons, length with ◀ ▶ that step
   0.1 ft (31 → 30.7 → 30.4 → 30.2 → 30). The far end of that side moves; nothing else changes. Then Place
-  Cursor at the end point and keep drawing. Tapping the side's midpoint shows a yellow ruler with ◀ 0' ▶ to
-  slide the whole side sideways. The tool menu also has Area Line, Free-Form Line and Trace. He likes how this works.
+  Cursor at the end point and keep drawing. Tapping the side's midpoint shows a yellow ruler with ◀ 0' ▶ that
+  bows the side into a curve (corrected 2026-12-12 after testing; it does not slide the side). The tool menu also has Area Line, Free-Form Line and Trace. He likes how this works.
 - **Copy and rotate:** both used.
 - **LiDAR scan:** wanted for complex interiors, townhomes/condos/apartments, upstairs areas: anything measured
   from the inside.
@@ -123,8 +126,9 @@ favourites and numbering, layers, area totals, undo/redo.
 
 Choices made in the mockup that Caden has not decided yet:
 - Modify on a closed outline: the sides after the edited one keep their lengths, so the outline opens and
-  the gap shows (his "show me the gap" rule). TOTAL's own behaviour on a closed shape is not known.
-- Angles use TOTAL's numbers: 0 right, 90 up, 180 left, 270 down. Type the length, press ang, type the angle, enter.
+  the gap shows (his "show me the gap" rule). TOTAL does the same (tested 2026-12-12).
+- Angles use compass numbers: 0 right, 90 up, 180 left, 270 down. Type the length, press ang, type the angle, enter.
+  TOTAL's own ang key asks for the turn from the last wall instead (tested 2026-12-12). Caden to choose.
 - Cursor snaps to corners and to the two ends of an open outline; anywhere else rounds to 0.5 ft.
 - Bedrooms and baths are always numbered; other rooms only when there are two or more.
 - Areas outside GLA are tinted light grey on the drawing screen (not a PDF decision).
@@ -138,7 +142,9 @@ Choices made in the mockup that Caden has not decided yet:
   opposite arrow steps back; enter no longer repeats the last direction.
 
 ### Mockup 1 feedback, round 2 (2026-12-12, TOTAL video of cursor and off-axis snapping)
-What the video shows TOTAL doing: in Place Cursor the arrow pad jumps the cursor from corner to corner.
+What the video shows TOTAL doing: in Place Cursor the cursor jumps from corner to corner. (Corrected 2026-12-12:
+those were taps near corners. TOTAL's arrows only nudge the cursor, or move it a typed distance. Jumping with the
+arrows is the mockup's own idea.)
 Back in Area Line, tapping down from one end of an open outline first gives a straight side (right-angle
 mark), then the next tap jumps to the outline's start, which sits 1 ft off that line. The side becomes
 angled, with the angle (85°) and both legs (12' and 1') shown. Enter closes the outline.

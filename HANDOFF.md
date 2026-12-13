@@ -11,7 +11,7 @@ Work so far was done in a cloud session without a Mac. Moving to a local Claude 
 | 3. Editor (phone, Mac polish, iCloud sync) | Not started beyond basic Form-based screens. |
 | 4. AI cleanup (Claude API) | Not started. `AILabelSuggestion` placeholder exists in the model. |
 | 5. Mixed levels and QA (alignment, scan vs tape) | Not started. `LevelAlignment` exists in the model (visual only). |
-| 6. Sketch page design | Waiting on Caden's section 12 decisions. |
+| 6. Sketch page design | Drawing screen: clickable mockup under way (`docs/SKETCH-DESIGN.md`), modelled on TOTAL (`docs/TOTAL-SKETCHER.md`, with choices for Caden). PDF page: waiting on Caden's section 12 decisions. |
 | 7. Bluetooth laser input | Later. |
 
 ## What's done
