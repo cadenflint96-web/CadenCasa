@@ -5,11 +5,12 @@ import CadenCasaCore
 import RoomPlan
 import UIKit
 
-/// Apple's room scanner (RoomPlan). All rooms of a scan share one AR session, so they come out in their right places.
+/// Apple's room scanner (RoomPlan) finds and measures the walls. The net on the picture comes from ARKit underneath, which
+/// both of them share. All rooms of a scan share one AR session, so they come out in their right places.
 final class LidarCamera: RoomCamera {
     static var isSupported: Bool { RoomCaptureSession.isSupported }
 
-    var view: UIView { capture }
+    let view = UIView(frame: CGRect(x: 0, y: 0, width: 430, height: 932))
     var onEvent: ((CameraEvent) -> Void)?
 
     private let ar = ARSession(), capture: RoomCaptureView, ears = Ears(), memory: ScanMemory
@@ -20,16 +21,27 @@ final class LidarCamera: RoomCamera {
     private var doing = Doing.nothing
     private var watch: Task<Void, Never>?
     private var away: (any NSObjectProtocol)?
+    private var net: ScanNet?
+    /// What each piece of the net was made of, and when.
+    private var woven: [UUID: (from: any MTLBuffer, at: TimeInterval)] = [:]
+    private var seenFrame = 0.0, wovenFrame = 0.0
 
     init(scan: UUID, hasRooms: Bool) {
         memory = ScanMemory(scan)
         self.hasRooms = hasRooms
-        capture = RoomCaptureView(frame: CGRect(x: 0, y: 0, width: 430, height: 932), arSession: ar)
+        capture = RoomCaptureView(frame: view.bounds, arSession: ar)
         // the small model is ours: it shows the saved rooms, too
         capture.isModelEnabled = false
         capture.delegate = ears
         capture.captureSession.delegate = ears
         ears.heard = { [weak self] in self?.hear($0) }
+        let net = ScanNet { [weak self] in self?.follow() }
+        for v in [capture, net.view] {
+            v.frame = view.bounds
+            v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(v)
+        }
+        self.net = net
         away = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.lostSight() }
         }
@@ -51,7 +63,9 @@ final class LidarCamera: RoomCamera {
             guard doing == .starting else { return }
             // a call or the like can have cut the camera off between two rooms
             if case .limited(.relocalizing) = ar.currentFrame?.camera.trackingState { knowsPlace = false }
-            if knowsPlace || !hasRooms { run() } else { await find() }
+            if !knowsPlace, hasRooms { return await find() }
+            if !knowsPlace { ar.run(settings(), options: [.resetTracking, .removeExistingAnchors]) }
+            run()
         }
     }
 
@@ -76,9 +90,45 @@ final class LidarCamera: RoomCamera {
         watch?.cancel()
         ears.heard = nil
         onEvent = nil
+        net?.end()
         if let away { NotificationCenter.default.removeObserver(away) }
         capture.captureSession.stop(pauseARSession: true)
         doing = .nothing
+    }
+
+    /// The room scanner keeps to the settings the app starts ARKit with, so the net can be asked for here.
+    private func settings() -> ARWorldTrackingConfiguration {
+        let c = ARWorldTrackingConfiguration()
+        if ARWorldTrackingConfiguration.supportsSceneReconstruction(.mesh) { c.sceneReconstruction = .mesh }
+        return c
+    }
+
+    // MARK: The net
+
+    /// Keeps the net on the picture: with every picture the eye moves, and ten times a second the net grows.
+    private func follow() {
+        guard let net, let f = ar.currentFrame, f.timestamp != seenFrame, view.window != nil, view.bounds.width > 0 else { return }
+        seenFrame = f.timestamp
+        net.look(from: f.camera.viewMatrix(for: .portrait).inverse, through: f.camera.projectionMatrix(for: .portrait, viewportSize: view.bounds.size, zNear: 0.05, zFar: 60))
+        guard abs(f.timestamp - wovenFrame) > 0.1 else { return }
+        wovenFrame = f.timestamp
+        let all = f.anchors.compactMap { $0 as? ARMeshAnchor }
+        for id in net.ids.subtracting(all.map(\.identifier)) { net.drop(id); woven[id] = nil }
+        for a in all { net.move(a.identifier, to: a.transform) }
+        // the ones that waited longest first, and only a few at a time, so the picture never stutters
+        let due = all.filter { woven[$0.identifier]?.from !== $0.geometry.vertices.buffer }.sorted { (woven[$0.identifier]?.at ?? 0) < (woven[$1.identifier]?.at ?? 0) }
+        for a in due.prefix(6) {
+            woven[a.identifier] = (a.geometry.vertices.buffer, f.timestamp)
+            net.put(ScanNet.Patch(a))
+        }
+    }
+
+    /// Whether the net worked, for when it can't be seen: next to the measurements, on this iPhone only.
+    private func noteNet() {
+        let asked = (ar.configuration as? ARWorldTrackingConfiguration)?.sceneReconstruction.contains(.mesh) ?? false
+        let meshes = ar.currentFrame?.anchors.compactMap { $0 as? ARMeshAnchor } ?? []
+        let t = "net on: \(asked), pieces: \(meshes.count), triangles: \(meshes.map(\.geometry.faces.count).reduce(0, +)), drawn: \(net?.ids.count ?? 0), depth: \(ar.currentFrame?.sceneDepth != nil)\n"
+        try? memory.write(Data(t.utf8), to: "net.txt")
     }
 
     // MARK: Going on after a break
@@ -95,7 +145,7 @@ final class LidarCamera: RoomCamera {
             onEvent?(.lost)
             return
         }
-        let c = ARWorldTrackingConfiguration()
+        let c = settings()
         c.initialWorldMap = map
         let start = ProcessInfo.processInfo.systemUptime
         ar.run(c, options: [.resetTracking, .removeExistingAnchors])
@@ -119,13 +169,14 @@ final class LidarCamera: RoomCamera {
         doing = .scanning
         capture.captureSession.run(configuration: c)
         onEvent?(.scanning)
+        let start = ProcessInfo.processInfo.systemUptime
         watch?.cancel()
         watch = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(0.5))
                 guard let self, !Task.isCancelled else { return }
                 // the pictures stopped coming, as in a call: the phone may have moved since
-                if let t = self.ar.currentFrame?.timestamp, ProcessInfo.processInfo.systemUptime - t > 2, UIApplication.shared.applicationState == .active { self.lostSight(); return }
+                if let t = self.ar.currentFrame?.timestamp, ProcessInfo.processInfo.systemUptime - max(t, start) > 2, UIApplication.shared.applicationState == .active { self.lostSight(); return }
             }
         }
     }
@@ -164,6 +215,7 @@ final class LidarCamera: RoomCamera {
 
     private func build(_ data: CapturedRoomData, note: String) {
         watch?.cancel()
+        noteNet()
         Task {
             let built = await Task.detached { try? await RoomBuilder(options: []).capturedRoom(from: data) }.value
             let room = built.flatMap { RoomPieces($0).room }
@@ -183,6 +235,8 @@ final class LidarCamera: RoomCamera {
     private func remember() {
         let memory = memory
         ar.getCurrentWorldMap { map, _ in
+            // the net is made anew each time, and it is big
+            map?.anchors.removeAll { $0 is ARMeshAnchor }
             guard let map, let d = try? NSKeyedArchiver.archivedData(withRootObject: map, requiringSecureCoding: true) else { return }
             try? memory.write(d, to: memory.place.lastPathComponent)
         }
@@ -236,6 +290,17 @@ private struct Kept<T>: @unchecked Sendable {
     // the finished room is shown on a page of ours
     func captureView(shouldPresent roomDataForProcessing: CapturedRoomData, error: (any Error)?) -> Bool { false }
     func captureView(didPresent processedResult: CapturedRoom, error: (any Error)?) {}
+}
+
+private extension ScanNet.Patch {
+    init(_ a: ARMeshAnchor) {
+        let v = a.geometry.vertices, f = a.geometry.faces
+        // each point is three floats in a row, and each triangle three whole numbers
+        let ok = v.stride == 12 && f.bytesPerIndex == 4 && f.indexCountPerPrimitive == 3
+        self.init(id: a.identifier, place: a.transform,
+                  points: ok ? Data(bytes: v.buffer.contents() + v.offset, count: v.count * 12) : Data(),
+                  corners: ok ? Data(bytes: f.buffer.contents(), count: f.count * 12) : Data())
+    }
 }
 
 // MARK: From Apple's room to loose walls on a plan

@@ -394,7 +394,8 @@ try it.** What differs from the mockup or was not in it:
 ### Round 8: the LiDAR scan (2026-12-13, mockup 6)
 
 Caden: "Let's design the LiDAR scan next." Clickable in the mockup (https://claude.ai/artifact/PCziSggmMoSc2gKWGGnqCD).
-**Approved by Caden ("Yes, build it", 2026-12-13) and built into the app.** Not yet tried on a real iPhone; see HANDOFF.md.
+**Approved by Caden ("Yes, build it", 2026-12-13) and built into the app.** Caden tried it on their iPhone the same day: "Seems like it worked
+great!"
 
 **Decided by Caden**
 - A wall shared with a neighbor is measured **to the middle**: half its thickness is added (ANSI-VERIFY #13).
@@ -472,6 +473,25 @@ bath that was forgotten, shows on the plan but is not asked about.
 **Checked:** 101 scan cases with hand-worked answers on top of the 185 drawing cases, all pass on the iPhone page, and the
 screens were clicked through in a browser on both pages. The camera is a drawing and the house is made up, so nothing here
 says how well a real scan works.
+
+### Round 9: the net on the camera picture (2026-12-13)
+
+Caden: "Is there a way to make it show the same kind of dot grid that CubiCasa uses?", with a screen recording of CubiCasa.
+**Built to match the recording. Waiting for Caden to try it on their iPhone.**
+
+What the recording shows (73 seconds, one floor of an apartment):
+- Not dots but ARKit's own 3D mesh as a wireframe: thin green triangles, 2 to 3 inches wide, one pixel thick. From a step back it
+  looks like a dot grid. It lies on everything the LiDAR reaches: walls, floor, furniture, curtains, windows.
+- It appears in patches, a moment after the phone points somewhere, and stays. A bare spot was not scanned yet.
+- Furniture hides the net behind it.
+- Whatever is too far away (about 15 ft) is darkened until you come closer. **Not copied**; not asked for.
+
+In CadenCasa: the same net in the same green, over Apple's white wall lines, through all rooms of a scan. It is only something to
+look at; no measurement comes from it. After "Scan again" the net of the first try is still there.
+
+**RoomPlan or ARKit?** Caden asked whether to use ARKit instead, as CubiCasa does. Both are used: ARKit gives the net, RoomPlan
+(which runs on ARKit) finds and measures the walls. ARKit alone has no idea what a wall or a room is; CubiCasa works that out
+on its servers after the upload. The ARKit mesh could later serve as a second opinion on RoomPlan's walls.
 
 ## Still to get from Caden
 - Round 8: the real outside wall thicknesses used in the field, and whether bigger notches at the edge should be asked about too.
