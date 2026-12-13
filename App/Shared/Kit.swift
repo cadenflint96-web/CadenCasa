@@ -199,7 +199,8 @@ struct Segments<T: Hashable>: View {
 
 /// Something that needs a look, with the button that takes you there.
 struct WarningRow: View {
-    var title: String, detail: String, button: String, small = false
+    /// No button: there is nothing to press here.
+    var title: String, detail: String, button: String?, small = false
     var action: () -> Void
 
     var body: some View {
@@ -211,7 +212,7 @@ struct WarningRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            Pill(button, height: small ? 28 : 36, size: small ? 12.5 : 13, action: action)
+            if let button { Pill(button, height: small ? 28 : 36, size: small ? 12.5 : 13, action: action) }
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 12)

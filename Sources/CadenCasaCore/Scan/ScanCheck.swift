@@ -31,6 +31,8 @@ public struct ScanCheck: Sendable {
     public var said: [Said] = []
     /// Rooms that don't touch the rest. They are never left out: each group becomes an area of its own.
     public var apart: [String] = []
+    /// Rooms that lie on top of each other, one line for each two.
+    public var overlaps: [String] = []
     /// What is still missing before it can go in the sketch.
     public var needs: [String] = []
     public var squareFeet: Double
@@ -75,6 +77,10 @@ public struct ScanCheck: Sendable {
         apart = shape.parts.dropFirst().map { p in
             let who = p.rooms.map(name)
             return who.isEmpty ? "A part" : who.count == 1 ? who[0] : who.dropLast().joined(separator: ", ") + " and " + who.last!
+        }
+        overlaps = shape.overlaps.map { o in
+            let who = [o.a, o.b].map { names[$0] }
+            return (who.contains(ScannedRoom.noLabel) ? "Two rooms overlap" : "\(who[0]) and \(who[1]) overlap") + " by \(F.area(o.squareFeet)) sq ft"
         }
         squareFeet = shape.squareFeet(scan)
         squareFeetNote = (needs.isEmpty ? "" : "so far, ")

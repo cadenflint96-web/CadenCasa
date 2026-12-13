@@ -126,6 +126,22 @@ final class ScanRoughTests: XCTestCase {
     private func shape(_ rooms: [ScannedRoom], _ home: HomeKind = .condo, _ wall: Double = 0) -> ScanShape { ScanShape(LevelScan(level: 1, home: home, wall: wall, rooms: rooms))! }
 
     // a 2" step, a wall that leans 2°, and a little cut-off corner: none of it is the house's
+    func testRoomsOnTopOfEachOtherArePointedOut() {
+        // 10 × 10 at 0 and at 6: both hold the 4 × 10 in the middle = 40, and the floor is 16 × 10 = 160
+        let s = shape([room(box(0, 0, 10, 10)), room(box(6, 0, 16, 10))])
+        XCTAssertEqual(s.overlaps.map(\.squareFeet), [40])
+        XCTAssertEqual(s.overlaps.map { [$0.a, $0.b] }, [[0, 1]])
+        XCTAssertEqual(abs(SketchGeometry.signedArea(s.parts[0].corners)), 160, accuracy: 0.01)
+        // the same room twice: all of its 100
+        XCTAssertEqual(shape([room(box(0, 0, 10, 10)), room(box(0, 0, 10, 10))]).overlaps.map(\.squareFeet), [100])
+        // a closet 5 × 4 that was scanned as part of the bedroom too
+        XCTAssertEqual(shape([room(box(0, 0, 10, 10)), room(box(0, 0, 5, 4))]).overlaps.map(\.squareFeet), [20])
+        // a wall between them, or a corner 0.2 × 10 = 2 in: fine
+        XCTAssertTrue(shape([room(box(0, 0, 10, 10)), room(box(10.4, 0, 20, 10))]).overlaps.isEmpty)
+        XCTAssertTrue(shape([room(box(0, 0, 10, 10)), room(box(9.8, 0, 20, 10))]).overlaps.isEmpty)
+        for level in [1, 2] { XCTAssertTrue(ScanShape(ScanShapeTests.scan(level))!.overlaps.isEmpty) }
+    }
+
     func testSmallStepsAreStraightened() {
         let s = shape([room([[0, 0], [9.9, 0.12], [10.02, 0.2], [10.05, 6], [10.2, 6], [10.2, 12.02], [0.1, 11.95]])])
         XCTAssertEqual(s.parts[0].corners.count, 4)

@@ -1,14 +1,14 @@
-# Handoff (2026-12-13, after designing the LiDAR scan)
+# Handoff (2026-12-13, after building the LiDAR scan)
 
 ## Where we are against the build order (PROJECT_BRIEF.md §13)
 
 | Step | Status |
 |---|---|
 | 1. Core model + manual entry + area math + PDF | **Done.** The PDF page is still the plain placeholder. |
-| 2. RoomPlan capture on iPhone | **Designed in the mockup, waiting for Caden's approval** (`docs/SKETCH-DESIGN.md`, Round 8). Not built. |
+| 2. RoomPlan capture on iPhone | **Built** from the approved design (`docs/SKETCH-DESIGN.md`, Round 8). Only tried with a made-up house in the simulator, **never on a real iPhone**. |
 | 3. Editor (phone, Mac, iCloud sync) | **The sketcher is built** for iPhone and Mac from the approved mockup. Installed on Caden's Mac and iPhone; no feedback yet. Sync: see "Where jobs are kept". |
 | 4. AI cleanup (Claude API) | Not started. `AILabelSuggestion` placeholder exists in the model. |
-| 5. Mixed levels and QA (alignment, scan vs tape) | Not started. `LevelAlignment` exists in the model (visual only). |
+| 5. Mixed levels and QA (alignment, scan vs tape) | Scanned and drawn levels mix in one job, and a taped length is compared with the scan. Alignment is by dragging. |
 | 6. Sketch page design | The app's screens are designed (`docs/SKETCH-DESIGN.md`, Rounds 1 to 8). The PDF page waits on Caden's section 12 decisions. |
 | 7. Bluetooth laser input | Later. |
 
@@ -16,6 +16,8 @@
 - **Drawing rules** (`Sources/CadenCasaCore/Sketcher`): `SketchDoc` is what is saved (levels, walls, areas, labels); `Sketcher` is the state while drawing (keypad, arrows, cursor, selection, undo). No UI in it, same rules on both devices; `Sketcher.Device` only changes wording.
 - **Screen picture** (`Sources/CadenCasaSketch`): `SketchScene` places walls, numbers and names; `SketchSheet` and `SketchPicture` draw them; `Sketcher+Touch` turns a touch or click into a step.
 - **PDF page** (`SketchLayout`, `PDFRenderer`): placeholder. `SketchLayout+Sketch` feeds it from the sketcher, with an untyped area or an unclosed outline listed under Flags.
+- **Scan rules** (`Sources/CadenCasaCore/Scan`): `RoomPieces` turns the scanner's walls into room outlines, `ScanShape` joins rooms and adds the outside walls, `ScanCheck` is what the check page asks, `Sketcher+Scan` puts the result in the sketch. No camera in it, all tested.
+- **Scan screens** (`App/iPhone/Scan`): `RoomCamera` is the interface; `LidarCamera` is RoomPlan (one AR session, the world map saved after every room to find the place again); `PretendCamera` walks a made-up house and is used only in the simulator. `App/Shared/ScanSetupForm` is the kind of home and wall thickness, on both devices.
 - **Jobs** (`Sources/CadenCasaCore/Jobs/JobFolder.swift`): one JSON file per job, `.cadencasa`, named after the street.
 - **App**: `App/Shared` (jobs, saving, fields, "What is this area?"), `App/iPhone`, `App/Mac`. `App/CadenCasaApp.swift` picks the one for the device.
 - The old form screens are gone. `ManualEntry` (typed perimeter walks) is still in Core and tested, but no screen uses it.
@@ -46,19 +48,22 @@
 - Bundle ID `com.cadenflint.cadencasa`, document type `com.cadenflint.cadencasa.job`, iOS 17 / macOS 14 minimum, iPhone only on iOS, portrait only.
 
 ## What was checked (2026-12-13)
-- `swift test`: 110 tests pass. Mac and iPhone builds succeed.
+- `swift test`: 162 tests pass. Mac and iPhone builds succeed.
+- **The scan**, with a made-up house: in the iPhone simulator setup, rooms, names, pause, finish later, scan again, remove, all questions, townhome and typed walls, second level, tape comparison; in a test copy of the Mac app the wall, tape and area settings and the unfinished-scan note. Totals were checked by hand.
 - **Mac**, by scripted clicks and keys in a copy of the app, with pictures: drawing, angles, the area question, selecting and dragging, levels, labels, copy, delete, undo, shortcuts, search, new job, notes, date, narrow window, saving and reopening.
 - **iPhone simulator**, by hand: jobs, job page, drawing screen, tool and level menus, cards, pinch zoom, date, notes, export sheet, delete and Recently Deleted.
 - The two files from the first version that were on the Mac open correctly (read only).
 
 ## Not checked
+- **A real scan.** RoomPlan does not run in the simulator. To try on Caden's iPhone first: one room against a tape, then several rooms, then closing the app in the middle and carrying on.
 - A real iPhone, and real use by Caden.
 - Finishing a PDF export through the Mac save window, and importing a PDF into Aivre.
 - Placing a copied area on the iPhone; right-click delete on the Mac.
 
 ## Known issues
 - PDF page 2 holds only the statements and flags when the table nearly fills page 1. Placeholder labels can collide. Section 12.
-- Open-to-below, sloped ceilings and per-wall thickness have model and rules but no screen.
+- Sloped ceilings have model and rules but no screen; the scan only asks about low flat ceilings.
+- The scan does not ask about a missed space at the edge that is wider than about 5 ft (Round 8, known limit).
 - No app icon. No CI on GitHub.
 - Homebrew is at `/opt/homebrew/bin`; Claude's shell does not load `~/.zprofile`.
 
@@ -67,5 +72,5 @@
 2. Caden exports a PDF and checks that it imports into Aivre (page size, margins).
 3. Section 12: design the PDF page. Needs finished sketch pages from TOTAL, Aivre or TrueTracts, with address and client blacked out.
 4. Caden checks `docs/ANSI-VERIFY.md` against the Z765-2021 text, first #9 (rounding), #12 (garage wall) and #13 (wall shared with a neighbor).
-5. Once Caden approves Round 8: build the LiDAR scan (save after every room, StructureBuilder merge, convert to 2D, square-up, exterior offset per wall), with the crash test from brief §14. Every rule in Round 8 gets a unit test; its example numbers are a start. It can only be tried on a real iPhone Pro, not in the simulator.
-6. Step 4 AI, step 5 mixed levels.
+5. Caden tries the scan on their iPhone (see Not checked), with the crash test from brief §14; fix what comes up. Ask for the real outside wall thicknesses.
+6. Step 4 AI.

@@ -130,6 +130,17 @@ public struct ScanShape: Sendable {
     public var squareFeet: Double { parts.reduce(0) { $0 + $1.squareFeet } }
 
     /// The floor space with its inside walls, and the spaces in and around it that nobody scanned.
+    /// Rooms that lie on top of each other, and by how many square feet: scanned twice, or the phone lost its place.
+    /// Up to 3 sq ft is a crooked corner, not a mistake.
+    public var overlaps: [(a: Int, b: Int, squareFeet: Double)] {
+        rooms.indices.flatMap { i in
+            rooms.indices.dropFirst(i + 1).compactMap { j in
+                let both = abs(SketchGeometry.signedArea(rooms[i])) - SketchGeometry.uncovered(rooms[i], by: [rooms[j]])
+                return both > 3 ? (i, j, both) : nil
+            }
+        }
+    }
+
     private static func look(_ rooms: [ScanRegion], _ filled: [ScanRegion]) -> (whole: ScanRegion, gaps: [Gap]) {
         let all = rooms + filled, whole = ScanMath.closed(all, by: wallGap), wide = ScanMath.closed(all, by: pocketGap)
         let around = ScanRegion(whole.loops.filter { G.signedArea($0) > 0 })

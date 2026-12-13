@@ -57,15 +57,7 @@ struct QuestionForm: View {
 
     private var asking: Sketcher.Asking { store.s.asking }
 
-    private func box(_ title: String, _ note: String = "", open: Bool, @ViewBuilder _ content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack { Text(title); Spacer(); Text(note) }.type(12.5, .regular, Look.muted).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-            content()
-        }
-        .padding(6)
-        .background { if open { Color.clear.plate(14, .none, fill: Look.warnSoft, ring: Look.warnDot) } }
-        .padding(-6)
-    }
+    private func box(_ title: String, _ note: String = "", open: Bool, @ViewBuilder _ content: () -> some View) -> some View { AskBox(title, note, open: open, content: content) }
 
     private func grid<T: Hashable>(_ columns: Int, _ all: [T], key: Sketcher.Asking?, from: Int = 1, caps: Bool = true, title: @escaping (T) -> String,
                                    on: @escaping (T) -> Bool, pick: @escaping (T) -> Void) -> some View {

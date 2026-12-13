@@ -63,6 +63,9 @@ extension Sketcher {
         return "Level \(level) already has a sketch. The scan goes next to it, and nothing is replaced."
     }
 
+    /// The button that scans a floor, or goes on with the one that waits.
+    public var scanButton: String { doc.scan.map { "Carry on the Level \($0.level) scan" } ?? "Scan a level" }
+
     public var waitingSetup: ScanSetup? { doc.scan.map { ScanSetup(purpose: .waiting, level: $0.level, home: $0.home, wall: $0.wall > 0 ? $0.wall : doc.wall) } }
 
     public func wallSetup(area id: Int) -> ScanSetup? {
@@ -99,6 +102,14 @@ extension Sketcher {
     public mutating func dropScan() { setScan(nil, home: doc.home, wall: doc.wall) }
 
     public mutating func addRoom(_ r: ScannedRoom) { changeScan { $0.rooms.append(r) } }
+    /// Scanned again: the new measurements, in the same place of the list.
+    public mutating func replaceRoom(_ id: UUID, with r: ScannedRoom) {
+        changeScan { s in
+            guard let i = s.rooms.firstIndex(where: { $0.id == id }) else { return s.rooms.append(r) }
+            s.rooms[i] = r
+            s.rooms[i].id = id
+        }
+    }
     public mutating func nameRoom(_ id: UUID, _ kind: String) { changeScan { s in if let i = s.rooms.firstIndex(where: { $0.id == id }) { s.rooms[i].kind = kind } } }
     public mutating func dropRoom(_ id: UUID) { changeScan { $0.rooms.removeAll { $0.id == id } } }
 

@@ -243,6 +243,82 @@ final class ScanSketchTests: XCTestCase {
         XCTAssertEqual(b.top.scan?.title, "Scanned, 7.5″ walls")
     }
 
+    func testThePageSaysHowItWasMeasured() {
+        XCTAssertEqual(SketchDoc().sourceNotes, [])
+        let b = upstairs().say("Stairs down").say("Nonstandard").place()
+        // the taped floor below, and everything that came out of the scan
+        XCTAssertEqual(b.doc.sourceNotes.count, 2)
+        XCTAssertTrue(b.doc.sourceNotes[0].hasPrefix("Hand-measured (exterior tape): "), b.doc.sourceNotes[0])
+        XCTAssertTrue(b.doc.sourceNotes[1].hasPrefix("Scanned from the inside with an iPhone (LiDAR), plus 5.5″ outside walls: "), b.doc.sourceNotes[1])
+        b.pickTop { $0.out.y < -0.9 }
+        b.type(22); b.s.enter(); b.s.useTape()
+        XCTAssertEqual(b.doc.sourceNotes.last, "1 wall of the scan was set by tape.")
+        let c = SketchBench().scan(1, .condo).say("Closet or wall").place()
+        XCTAssertEqual(c.doc.sourceNotes, ["Scanned from the inside with an iPhone (LiDAR), no wall added."])
+        let plain = "Scanned from the inside with an iPhone (LiDAR), plus 5.5″ outside walls."
+        XCTAssertEqual(SketchBench().scan(1, .detached).say("Closet or wall").place().doc.sourceNotes, [plain])
+        XCTAssertEqual(SketchBench().scan(1, .townhome).say("Closet or wall").share { $0.out.x > 0.9 }.place().doc.sourceNotes, [plain, "A wall shared with a neighbor got half of that."])
+    }
+
+    /// Names on the check page stay inside their room: smaller, on two lines, or not at all.
+    func testNamesFitTheirRoom() {
+        XCTAssertEqual(ScanPlan.fit("Bedroom 1", width: 80, height: 60).lines, ["Bedroom 1"])
+        XCTAssertEqual(ScanPlan.fit("Bedroom 1", width: 80, height: 60).font, 11)
+        // 9 letters on 45 points: 41 / (9 × 0.58) = 7.9; "Bedroom" alone: 41 / (7 × 0.58) = 10.1
+        XCTAssertEqual(ScanPlan.fit("Bedroom 1", width: 45, height: 60).lines, ["Bedroom", "1"])
+        XCTAssertEqual(ScanPlan.fit("Bedroom 1", width: 45, height: 60).font, 10.1, accuracy: 0.01)
+        XCTAssertEqual(ScanPlan.fit("Closet", width: 20, height: 60).lines, [])
+        let b = SketchBench().scan(1, .detached)
+        b.s.addRoom(ScannedRoom(outline: [SketchPoint(45, 0), SketchPoint(65, 0), SketchPoint(65, 21), SketchPoint(45, 21)], ceiling: 9, kind: "Garage"))
+        let g = ScanPlan.scale(b.check, CGSize(width: 366, height: 304), 26)!
+        for t in ScanPlan.tags(b.check, g) where t.room != nil {
+            let x = b.check.shape.rooms[t.room!].map(\.x), wide = (x.max()! - x.min()!) * g.perFoot
+            XCTAssertLessThanOrEqual(Double(t.lines.map(\.count).max() ?? 0) * 0.58 * t.font, wide - 3.9, t.title)
+        }
+    }
+
+    /// The garage stands 5.5′ from the bonus room: the bonus room's 15.5′ must not be printed inside the garage.
+    func testALengthIsNeverPrintedInAnotherArea() {
+        let b = SketchBench().scan(1, .detached)
+        b.s.addRoom(ScannedRoom(outline: [SketchPoint(45, 0), SketchPoint(65, 0), SketchPoint(65, 21), SketchPoint(45, 21)], ceiling: 9, kind: "Garage"))
+        b.s.addRoom(ScannedRoom(outline: [SketchPoint(27.44, 0), SketchPoint(39, 0), SketchPoint(39, 14.6), SketchPoint(27.44, 14.6)], ceiling: 9, lowest: 5.2, kind: "Bonus Room"))
+        b.say("Closet or wall").say("Nonstandard").place()
+        let garage = b.doc.areas.first { $0.scope == .garage }!, g = b.s.scale()
+        let inside = b.scene.dimensions.filter { SketchGeometry.inside(g.feet(CGPoint(x: $0.box.x, y: $0.box.y)), garage.points) }.map(\.text)
+        XCTAssertFalse(inside.contains("15.5'"), "\(inside)")
+        XCTAssertTrue(b.dims.contains("15.5'"))
+    }
+
+    /// The closet scanned a second time.
+    func testTheCheckPageSaysWhichRoomsOverlap() {
+        let b = SketchBench().scan(1, .detached)
+        XCTAssertEqual(b.check.overlaps, [])
+        b.s.addRoom(ScannedRoom(outline: [SketchPoint(1, 1), SketchPoint(6, 1), SketchPoint(6, 5), SketchPoint(1, 5)], ceiling: 9, kind: "Den"))
+        XCTAssertEqual(b.check.overlaps, ["Living Room and Den overlap by 20.0 sq ft"])
+        // each name opens its own room, also the one lying inside another
+        let g = ScanPlan.scale(b.check, CGSize(width: 366, height: 304), 26)!
+        for t in ScanPlan.tags(b.check, g) where t.room != nil {
+            guard case let .room(i)? = ScanPlan.spot(at: t.at, b.check, g) else { XCTFail(t.title); continue }
+            XCTAssertEqual(i, t.room, t.title)
+        }
+        // it warns, and stops nothing
+        XCTAssertEqual(b.check.needs, ["1 answer"])
+    }
+
+    /// "Scan again" puts the new measurements in the place of the old ones.
+    func testScanningARoomAgainReplacesIt() {
+        let b = SketchBench().scan(1, .detached), old = b.doc.scan!.rooms
+        let was = b.check.squareFeet
+        var again = old[1]
+        again.id = UUID()
+        again.ceiling = 9.5
+        b.s.replaceRoom(old[1].id, with: again)
+        XCTAssertEqual(b.doc.scan!.rooms.map(\.id), old.map(\.id))
+        XCTAssertEqual(b.doc.scan!.rooms[1].ceiling, 9.5)
+        XCTAssertEqual(b.check.squareFeet, was, accuracy: 0.001)
+        XCTAssertEqual(b.check.overlaps, [])
+    }
+
     func testAllWallsAtOnce() {
         let b = upstairs().say("Stairs down").say("Count it as finished").place()
         XCTAssertEqual(b.top.scan?.title, "Scanned, 5.5″ walls")
