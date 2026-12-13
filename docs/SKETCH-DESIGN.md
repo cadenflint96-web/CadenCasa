@@ -248,7 +248,7 @@ Small choices made in mockup 2 that Caden has not confirmed:
    touch move together.
 3. **An arrow always jumps to the next dot in the direction tapped or swiped**, from where the end of the line is now.
    This replaces two older rules: the sideways swipe that bent a wall onto "any corner", and the opposite arrow
-   stepping back. Working name: **dot jump** (Claude's suggestion; Caden asked for a name and has not confirmed one).
+   stepping back. Its name is **dot jump** (confirmed by Caden, 2026-12-12). Use that name in notes, code and tests.
 4. **45° arrows on the pad.** With a number, that length along the slant. With no number, a dot jump.
 
 How mockup 3 does it (same link):
