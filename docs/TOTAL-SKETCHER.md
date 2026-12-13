@@ -8,6 +8,8 @@ Nothing in "Suggestion" is decided until it is copied into `SKETCH-DESIGN.md` un
 
 ## Part 1: keep, change or skip
 
+**Replaced 2026-12-12** by the combined TOTAL and Aivre list in `AIVRE-SKETCHER.md` Part 1. Caden approves that one.
+
 Mockup = the clickable iPhone mockup linked in `SKETCH-DESIGN.md`.
 
 ### Where TOTAL and the mockup differ
