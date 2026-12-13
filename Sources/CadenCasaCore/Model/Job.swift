@@ -1,6 +1,6 @@
 import Foundation
 
-/// One appraisal assignment. Saved as one document (JSON inside the app's file package).
+/// One appraisal assignment. Saved as one JSON file (see `JobFolder`).
 public struct Job: Codable, Hashable, Sendable, Identifiable {
     public var id: UUID
     public var address: String
@@ -10,7 +10,10 @@ public struct Job: Codable, Hashable, Sendable, Identifiable {
     /// Exterior wall thickness in inches, taped at a door jamb. Applied only to scanned levels.
     public var defaultExteriorWallThicknessInches: Double
     public var wallThicknessPresets: [WallThicknessPreset]
+    /// Levels and rooms from a scan, and from the first version's forms. The sketcher works on `sketch`.
     public var structures: [Structure]
+    /// What was drawn in the sketcher. Nil until a job from the first version is converted or anything is drawn.
+    public var sketch: SketchDoc?
 
     public init(
         id: UUID = UUID(),
@@ -20,7 +23,8 @@ public struct Job: Codable, Hashable, Sendable, Identifiable {
         notes: String = "",
         defaultExteriorWallThicknessInches: Double = 6,
         wallThicknessPresets: [WallThicknessPreset] = WallThicknessPreset.starterSet,
-        structures: [Structure] = []
+        structures: [Structure] = [],
+        sketch: SketchDoc? = nil
     ) {
         self.id = id
         self.address = address
@@ -30,9 +34,27 @@ public struct Job: Codable, Hashable, Sendable, Identifiable {
         self.defaultExteriorWallThicknessInches = defaultExteriorWallThicknessInches
         self.wallThicknessPresets = wallThicknessPresets
         self.structures = structures
+        self.sketch = sketch
     }
 
     public var defaultExteriorWallThicknessFeet: Double { defaultExteriorWallThicknessInches / 12 }
+
+    /// The first part of the address, which is what a job is called everywhere.
+    public var street: String {
+        let t = address.split(separator: ",", maxSplits: 1).first.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } ?? ""
+        return t.isEmpty ? "New job" : t
+    }
+
+    /// What comes after the street.
+    public var city: String {
+        guard let comma = address.firstIndex(of: ",") else { return "" }
+        return address[address.index(after: comma)...].trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Nobody has put anything in it yet.
+    public var isBlank: Bool {
+        address.isEmpty && orderNumber.isEmpty && notes.isEmpty && structures.isEmpty && sketch?.isStarted != true && (sketch?.labels.isEmpty ?? true)
+    }
 }
 
 /// A named wall thickness the user picks from on site.

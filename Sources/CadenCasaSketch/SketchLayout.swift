@@ -11,7 +11,15 @@ public struct SketchLayout {
     }
 
     public func pages(for job: Job, report: AreaReport? = nil) -> [SketchPage] {
+        if let doc = job.sketch {
+            let r = SketchReport(doc)
+            return pages(for: job, gla: ANSIRules.roundSquareFeet(r.gla), panels: panels(for: doc), rows: tableRows(for: doc, r))
+        }
         let report = report ?? AreaCalculator.report(for: job)
+        return pages(for: job, gla: report.gla, panels: panels(for: job), rows: tableRows(for: report))
+    }
+
+    private func pages(for job: Job, gla: Int, panels: [Panel], rows: [TableRow]) -> [SketchPage] {
         var pages: [SketchPage] = []
         var page = SketchPage(width: style.pageWidth, height: style.pageHeight)
         var y = style.margin
@@ -24,18 +32,17 @@ public struct SketchLayout {
                                        size: style.tableTextSize, bold: false, alignment: .right, rotationDegrees: 0))
         }
         y += style.titleTextSize + 4
-        page.elements.append(.text("GLA \(report.gla.formatted(.number)) sq ft (ANSI Z765-2021)",
+        page.elements.append(.text("GLA \(gla.formatted(.number)) sq ft (ANSI Z765-2021)",
                                    at: PagePoint(style.margin, y), size: style.tableTextSize + 1, bold: true, alignment: .left, rotationDegrees: 0))
         y += style.tableTextSize + 10
 
         // Drawing
         let printableHeight = style.pageHeight - 2 * style.margin
         let drawingRect = (x: style.margin, y: y, w: style.pageWidth - 2 * style.margin, h: printableHeight * style.drawingFraction)
-        page.elements += drawing(for: job, in: drawingRect)
+        page.elements += drawing(panels, in: drawingRect)
         y = drawingRect.y + drawingRect.h + 12
 
         // Area table (continues onto more pages as needed)
-        let rows = tableRows(for: report)
         let rowHeight = style.tableTextSize + 3
         for row in rows {
             if y + rowHeight > style.pageHeight - style.margin {
@@ -53,18 +60,17 @@ public struct SketchLayout {
     /// Just the drawing, no title or table. Used for on-screen previews.
     public func drawingPage(for job: Job, width: Double, height: Double, inset: Double = 8) -> SketchPage {
         SketchPage(width: width, height: height,
-                   elements: drawing(for: job, in: (x: inset, y: inset, w: width - 2 * inset, h: height - 2 * inset)))
+                   elements: drawing(job.sketch.map { panels(for: $0) } ?? panels(for: job), in: (x: inset, y: inset, w: width - 2 * inset, h: height - 2 * inset)))
     }
 
     // MARK: Drawing
 
     struct Panel {
         var title: String
-        var areas: [(area: Area, polygon: Polygon2D, isGLA: Bool)]
-        var openToBelow: [Polygon2D]
         var minX: Double, minY: Double, maxX: Double, maxY: Double
         var width: Double { maxX - minX }
         var height: Double { maxY - minY }
+        var draw: (SketchScale) -> [SketchElement]
     }
 
     func panels(for job: Job) -> [Panel] {
@@ -80,16 +86,23 @@ public struct SketchLayout {
                 let all = polys.flatMap(\.polygon.vertices)
                 result.append(Panel(
                     title: "\(structure.name): \(level.name)",
-                    areas: polys, openToBelow: holes,
                     minX: all.map(\.x).min()!, minY: all.map(\.y).min()!,
-                    maxX: all.map(\.x).max()!, maxY: all.map(\.y).max()!))
+                    maxX: all.map(\.x).max()!, maxY: all.map(\.y).max()!) { g in
+                        func map(_ p: Point2D) -> PagePoint { g.page(p.x, p.y) }
+                        var out: [SketchElement] = [], dimensioned = Set<EdgeKey>()
+                        for item in polys { out += areaElements(item.area, polygon: item.polygon, isGLA: item.isGLA, dimensioned: &dimensioned, map: map) }
+                        for hole in holes {
+                            out.append(.path(points: hole.vertices.map(map), closed: true, lineWidth: style.otherLineWidth, dashed: true, gray: 0.4))
+                            out.append(.text("Open to below", at: map(hole.centroid), size: style.dimensionTextSize, bold: false, alignment: .center, rotationDegrees: 0))
+                        }
+                        return out
+                    })
             }
         }
         return result
     }
 
-    func drawing(for job: Job, in rect: (x: Double, y: Double, w: Double, h: Double)) -> [SketchElement] {
-        let panels = panels(for: job)
+    func drawing(_ panels: [Panel], in rect: (x: Double, y: Double, w: Double, h: Double)) -> [SketchElement] {
         guard !panels.isEmpty else {
             return [.text("No areas entered yet.", at: PagePoint(rect.x + rect.w / 2, rect.y + rect.h / 2),
                           size: style.labelTextSize, bold: false, alignment: .center, rotationDegrees: 0)]
@@ -124,19 +137,8 @@ public struct SketchLayout {
             for index in row {
                 let panel = panels[index]
                 let ox = x + pad, oy = y + titleSpace + pad
-                func map(_ p: Point2D) -> PagePoint {
-                    PagePoint(ox + (p.x - panel.minX) * scale, oy + (panel.maxY - p.y) * scale)
-                }
                 elements.append(.text(panel.title, at: PagePoint(ox, y), size: style.labelTextSize, bold: true, alignment: .left, rotationDegrees: 0))
-                var dimensioned = Set<EdgeKey>()
-                for item in panel.areas {
-                    elements += areaElements(item.area, polygon: item.polygon, isGLA: item.isGLA, dimensioned: &dimensioned, map: map)
-                }
-                for hole in panel.openToBelow {
-                    elements.append(.path(points: hole.vertices.map(map), closed: true, lineWidth: style.otherLineWidth, dashed: true, gray: 0.4))
-                    let c = map(hole.centroid)
-                    elements.append(.text("Open to below", at: c, size: style.dimensionTextSize, bold: false, alignment: .center, rotationDegrees: 0))
-                }
+                elements += panel.draw(SketchScale(perFoot: scale, originX: ox - panel.minX * scale, originY: oy + panel.maxY * scale))
                 x += panel.width * scale + 2 * pad
             }
             y += rowH + 2 * pad + titleSpace
@@ -147,9 +149,10 @@ public struct SketchLayout {
     /// An edge regardless of direction, to avoid dimensioning a shared wall twice.
     struct EdgeKey: Hashable {
         var a: [Int], b: [Int]
-        init(_ e: Polygon2D.Edge) {
-            let p = [Int((e.start.x * 100).rounded()), Int((e.start.y * 100).rounded())]
-            let q = [Int((e.end.x * 100).rounded()), Int((e.end.y * 100).rounded())]
+        init(_ e: Polygon2D.Edge) { self.init(e.start, e.end) }
+        init(_ s: Point2D, _ e: Point2D) {
+            let p = [Int((s.x * 100).rounded()), Int((s.y * 100).rounded())]
+            let q = [Int((e.x * 100).rounded()), Int((e.y * 100).rounded())]
             (a, b) = p.lexicographicallyPrecedes(q) ? (p, q) : (q, p)
         }
     }
@@ -164,9 +167,14 @@ public struct SketchLayout {
         out.append(.text(String(format: "%.1f sq ft", polygon.area), at: PagePoint(c.x, c.y + style.labelTextSize + 1),
                          size: style.dimensionTextSize, bold: false, alignment: .center, rotationDegrees: 0))
 
-        // A dimension on every side, outside the shape.
-        let ccw = polygon.counterClockwise
-        for edge in ccw.edges where edge.length >= 0.5 {
+        out += dimensions(polygon, dimensioned: &dimensioned, map: map)
+        return out
+    }
+
+    /// A dimension on every side, outside the shape.
+    func dimensions(_ polygon: Polygon2D, dimensioned: inout Set<EdgeKey>, map: (Point2D) -> PagePoint) -> [SketchElement] {
+        var out: [SketchElement] = []
+        for edge in polygon.counterClockwise.edges where edge.length >= 0.5 {
             guard dimensioned.insert(EdgeKey(edge)).inserted else { continue }
             let mid = map(edge.midpoint)
             let n = edge.vector.normalized.rightNormal          // outward, in plan coordinates

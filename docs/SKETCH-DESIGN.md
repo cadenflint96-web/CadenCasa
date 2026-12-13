@@ -377,6 +377,20 @@ the real app can use it for New Job.
 
 Not designed yet: the PDF page and the LiDAR scan.
 
+### Round 7: the real app (2026-12-13)
+
+Caden: "Build the sketcher." Built for iPhone and Mac from mockup 5, with the same drawing rules. **Waiting for Caden to
+try it.** What differs from the mockup or was not in it:
+
+- Apple's system font and icons instead of Inter and Lucide.
+- Export PDF makes the plain placeholder page.
+- Jobs: "Change folder" under the list on the iPhone; "Show Jobs in Finder" and "Keep Jobs In…" in the Mac's File menu.
+  The job changed last is first. Long press (iPhone) or right-click (Mac) deletes, after asking.
+- Adding a level while in Modify switches to Draw, since an empty level has nothing to modify.
+- A name too wide for its area goes on two lines and stays in the middle.
+- In a narrow Mac window the levels become a menu and the tool buttons lose their letters.
+- The iPhone's date opens as a panel from the bottom.
+
 ## Still to get from Caden
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.
 - ~~Aivre's sub-options under Porch/Patio, Outbuilding and Misc.~~ Got them: `AIVRE-SKETCHER.md`, "Types".
