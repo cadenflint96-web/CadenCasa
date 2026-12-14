@@ -70,6 +70,9 @@ public struct ScannedRoom: Codable, Hashable, Sendable, Identifiable {
     public var low: Low?
     /// The longest stretch of the outline without a wall behind it, when it is more than a doorway.
     public var unseen: Double?
+    /// False when the scanner saw the top of no wall here: the ceiling was not scanned, and `ceiling` is only how far up it
+    /// looked. Nil when it was, and in scans from before this was kept.
+    public var ceilingSeen: Bool?
 
     public static let garage = "Garage", noLabel = "No label"
 
@@ -91,7 +94,8 @@ public struct ScannedRoom: Codable, Hashable, Sendable, Identifiable {
 
     /// Some of the ceiling is under 7 ft, so someone has to say how the room counts. A garage is not living area anyway.
     public var asksAboutCeiling: Bool { isLow && !isGarage }
-    public var isLow: Bool { ScanMath.tenth(lowest ?? ceiling) < 7 }
+    /// A ceiling that was not scanned is not a low one: nothing was measured there.
+    public var isLow: Bool { ceilingSeen != false && ScanMath.tenth(lowest ?? ceiling) < 7 }
 }
 
 /// A space nobody scanned, and what Caden said it is.

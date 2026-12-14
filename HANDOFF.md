@@ -1,4 +1,4 @@
-# Handoff (2026-12-13, after the audit, the UAD 3.6 answers and the scan map)
+# Handoff (2026-12-13, after the audit, the UAD 3.6 answers, the scan map and the ceiling that was not scanned)
 
 ## Where we are against the build order (PROJECT_BRIEF.md §13)
 
@@ -34,7 +34,8 @@
     device and adds them when the folder is back.
   - What can't be saved is kept in Application Support/Unsaved Jobs (`JobRescue`) and tried again every 15 seconds. The Mac asks
     before quitting if even that failed.
-  - Every file carries a `"format"` number: 1, or 2 when the job has a declaration (`JobFolder.format(of:)`). **Raise it whenever a file gets something an older app would lose**; an
+  - Every file carries a `"format"` number: 1, 2 when the job has a declaration, or 3 while a scan that is not in the sketch yet
+    has a room whose ceiling was not scanned (`JobFolder.format(of:)`). **Raise it whenever a file gets something an older app would lose**; an
     older app then leaves the file alone instead of dropping that part.
 - Saving is automatic. A new job nobody filled in is dropped. Deleting asks first, then moves the file to the Trash (Mac) or Recently Deleted in Files (iPhone).
 - Files from the first version are not listed by themselves. Opening one adds a converted copy; the original is not touched.
@@ -46,6 +47,10 @@
 - **UAD 3.6 decides what counts** (Caden, 2026-12-13, all in `UADRulesTests`): a building of its own is never GLA, whatever type it was given, and is flagged (`SketchDoc+House`: the house is the connected group with the most living area); above and below grade each have separate finished, nonstandard and unfinished totals; bedrooms and baths are counted in the GLA only, the others are named as not counted; above and below grade on one level is flagged; stairs count on the floor they go down from, so nothing suggests "Open to Below" for them; a declaration can be put on the PDF. Condo PDFs keep "ANSI Z765-2021".
 - **ANSI categories follow Fannie Mae's UAD 3.6 guidance**: GLA; finished above grade nonstandard; finished below grade (+ nonstandard); unfinished above/below grade; noncontinuous finished; garage; carport; AZ room; porch; patio; balcony; other.
 - **Low ceilings are reported, not excluded**: under 7 ft goes to the nonstandard line with a flag.
+- **A ceiling the scan didn't see is not a low one** (Caden, 2026-12-13: "if I don't scan an area floor to ceiling, it always assumes
+  the ceiling is too short"). A wall the camera never followed up ends where it stopped looking. Apple's scanner says for every wall
+  whether it saw the top edge (`completedEdges`); only such walls say how low a ceiling is (`RoomPieces.ceiling`). With no top seen
+  the room says "ceiling not scanned", asks nothing and counts like any room; the check page has one grey line naming those rooms.
 - **Totals round once**, from the unrounded sum. The sketcher shows one decimal; the PDF totals show whole sq ft. Open: ANSI-VERIFY #9.
 - **Only exterior-basis polygons count.** Interior (scanned room) polygons are display only.
 - **Detached structures** are never added to the main dwelling's GLA.
@@ -60,7 +65,9 @@
 - Bundle ID `com.cadenflint.cadencasa`, document type `com.cadenflint.cadencasa.job`, iOS 17 / macOS 14 minimum, iPhone only on iOS, portrait only.
 
 ## What was checked (2026-12-13)
-- `swift test`: 254 tests pass (124 core, 115 sketch, 15 for the app's job list). Mac and iPhone builds succeed.
+- `swift test`: 257 tests pass (125 core, 117 sketch, 15 for the app's job list). Mac and iPhone builds succeed.
+- **The ceiling that was not scanned**, in the simulator: the made-up house's bath has walls that end at 6.2 ft with no top seen.
+  Its page says "ceiling not scanned" without the amber note, and the check page asks nothing about it and has the grey line.
 - **The question about a missed room**, on 500 made-up houses: all 4,847 edge rooms with rooms on three sides are asked about when left out, and complete houses get no question, also with fronts that step back up to 3 ft.
 - **In the simulator:** the scan map small and big over five rooms, pause, closing the app in the middle, the missed-room question and Scan it now, the new totals, a building apart from the house, the declarations, and the PDF of that job.
 - **The audit** (2026-12-13), with throwaway tools that are not in the repo:
@@ -82,6 +89,10 @@
 - The two files from the first version that were on the Mac open correctly (read only).
 
 ## Not checked
+- **Whether Apple's scanner reports wall tops the way the ceiling rule expects, on a real iPhone.** Scan one room up to the ceiling
+  and one without looking up. The first should show its height, the second "ceiling not scanned". `net.txt` in the scan's folder
+  now has a line per room: walls, how many tops were seen, and every wall's height. If a room that was scanned to the ceiling
+  still says "not scanned", a really low ceiling would go unasked: the grey line on the check page is where that shows.
 - **The scan map on a real iPhone.** The direction follows from Apple's camera axes and is tested with numbers, but nobody has walked with it yet.
 - **Heat and battery on a long scan.** The net itself works on Caden's iPhone 17 Pro Max (iOS 27.3). RoomPlan replaces ARKit's settings when it starts, so `LidarCamera.askForDepth` asks for the depth again while it runs. `net.txt` in the scan's folder (Application Support/Scans) is now a log of what was asked, what ARKit's settings were, and how many looks came from the LiDAR or from what was found.
 - **Scan accuracy against a tape.** Scans agree with each other, but nothing was compared with a tape yet, and closing the app in the middle and carrying on was not tried.
@@ -107,7 +118,32 @@
 - No app icon. No CI on GitHub.
 - Homebrew is at `/opt/homebrew/bin`; Claude's shell does not load `~/.zprofile`.
 
+## Casa Grid (compared 2026-12-13)
+`/Users/cadenflint/CadenCasaGrid` is a copy of this project from just after PR #22, built on separately (branch `codex/grid-scanner`,
+app "Casa Grid", `com.cadenflint.cadencasa.grid`, no GitHub remote). Caden prefers this app's scan screen. Proposed and not yet
+agreed: keep this app as the one app and bring over what it lacks.
+- **Never open one job in both apps.** Each drops the other's saved parts when it saves (Grid: tape checks, original room outlines,
+  return checks, scan warnings; here: declarations, the format number, the room waiting for a label), and Grid counts a detached
+  finished building as GLA.
+- **Faults Grid fixed that tests confirmed here** (scratch copies, nothing changed yet):
+  - Townhome: a shared-wall mark matches the whole line, not one wall. Two 10 × 10 rooms with 12″ walls give 276 where 282 is right,
+    and two walls on one line can't be set apart (`ScanShape` and `Sketcher+Scan`).
+  - A scan of two or more separate garages and nothing else is not placed, without a word (`SketchDoc+Scan`, `main`).
+  - A ceiling of 6.95 to 6.99 ft shows as 7′ and asks nothing.
+  - "No wall behind this side" is lost once the scan is placed, so it never reaches the report.
+  - A job file with an area ID of `Int.max` stops the app at every start; duplicate IDs and a missing floor are accepted (`SketchDoc` decoding).
+  - A delete that fails leaves the job looking saved (`JobLibrary`).
+  - `JobFolder.save` reads and writes in two steps, so two writers at the same moment on one Mac can lose one version.
+  - Scanning: no time limit while finding the place again or while a room is worked out, a late answer from a stopped scan can be
+    taken for the new one, a world map that can't be saved says nothing, no reaction to heat, and the net's memory has no limit.
+    The scan goes on to the next room when the save failed (the rescue copy is kept).
+- **Only in Grid, and Caden's to decide:** saved tape checks against the original inside outline, Mark position / Check return,
+  a whole-unit room total, simulator tests of the scan screens. Its hide-net button, distance shading and "move closer" are not wanted.
+- **Field tests waiting in Grid's HANDOFF.md:** a closed mirrored closet door left a 2.9 ft gap in the walls and the room came out
+  45 sq ft too big. Test 2 (mirror covered) and Test 3 (closet scanned from inside) have not been run.
+
 ## Next steps, in order
+0. Caden scans one room up to the ceiling and one without looking up, and says what each shows (see Not checked).
 1. Caden scans a few rooms with the new map and says whether the dot and the direction are right.
 2. Caden checks one scanned room against a tape, with the crash test from brief §14, and gives the real outside wall thicknesses.
 3. Caden uses the sketcher on a real job and exports a PDF into Aivre (page size, margins); fix what comes up.

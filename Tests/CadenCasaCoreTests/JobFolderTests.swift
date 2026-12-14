@@ -175,7 +175,7 @@ final class JobFolderTests: XCTestCase {
         try folder.save(&e)
         let text = try String(contentsOf: e.url!, encoding: .utf8)
         XCTAssertTrue(text.contains("\"format\" : 1"))
-        let newer = text.replacingOccurrences(of: "\"format\" : 1", with: "\"format\" : 3, \"photos\" : [1]")
+        let newer = text.replacingOccurrences(of: "\"format\" : 1", with: "\"format\" : 4, \"photos\" : [1]")
         try Data(newer.utf8).write(to: e.url!)
         let r = try folder.load()
         XCTAssertEqual(r.newer, ["1 A St.cadencasa"])

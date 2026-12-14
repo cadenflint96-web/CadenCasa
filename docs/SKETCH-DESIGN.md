@@ -545,6 +545,14 @@ asks again if the place gets much bigger. A corner with rooms on two sides only 
 finished, nonstandard and unfinished totals above and below grade; "Rooms in the GLA" with the others named as not counted;
 "Declaration on the PDF, only if one applies" in the job's details. On the PDF a long name or type goes on below in its own column.
 
+### Round 11: a ceiling that was not scanned (2026-12-13)
+Caden: "If I don't scan an area floor to ceiling, it always assumes the ceiling is too short. CubiCasa does not seem to have this issue."
+- A room where the scanner saw the top of no wall says **"ceiling not scanned"** in the grey line under its size, where the height
+  was. No amber note, no question at the end, and it counts like any other room.
+- The check page gets one grey line above "Tap a room to rename it…": "Ceiling not scanned in Bath 1: the height was not checked
+  there." With several rooms they are all named, and "in any room" when it is every one. A garage is never named.
+- A room where some tops were seen takes its ceiling from those walls only. A ceiling that was seen and is under 7 ft asks as before.
+
 ## Still to get from Caden
 - Round 8: the real outside wall thicknesses used in the field.
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.

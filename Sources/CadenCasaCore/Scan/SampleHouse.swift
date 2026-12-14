@@ -14,8 +14,10 @@ public enum SampleHouse {
                     room(12.61, 18.32, 21.52, 23.6, 8, [.toilet, .tub, .sink]), room(0, 24, 10.52, 35.08, 8, [.bed]),
                     room(10.92, 24, 21.52, 35.08, 8, [.table, .chair])]
         }
+        // the bath's ceiling was not scanned: its walls end at 6.2 ft, where the camera stopped looking
+        var bath = room(12.83, 20.02, 17.62, 27.31, 6.2, [.toilet, .tub, .sink])
+        bath.ceilingSeen = false
         return [room(0, 0, 15.82, 14.6, 9, [.sofa, .tv]), room(16.22, 0, 27.04, 14.6, 9, [.stove, .refrigerator, .sink]),
-                room(18.02, 15, 27.04, 27.31, 9, [.bed]), room(0, 15, 12.43, 27.31, 9, [.bed]),
-                room(12.83, 20.02, 17.62, 27.31, 9, [.toilet, .tub, .sink])]
+                room(18.02, 15, 27.04, 27.31, 9, [.bed]), room(0, 15, 12.43, 27.31, 9, [.bed]), bath]
     }
 }

@@ -66,6 +66,41 @@ final class RoomPiecesTests: XCTestCase {
         XCTAssertEqual(box(6.9, 6.9).room?.asksAboutCeiling, true)
     }
 
+    // A wall the scanner never followed up to the ceiling ends where the camera stopped looking. 12 × 10 = 120 sq ft either way.
+    func testACeilingThatWasNotScannedIsNotALowOne() {
+        func w(_ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double, _ h: Double, _ seen: Bool, low: Double? = nil) -> Wall {
+            Wall(a: p(x0, y0), b: p(x1, y1), height: h, lowest: low, topSeen: seen)
+        }
+        func box(_ h: [Double], _ seen: [Bool], low: Double? = nil) -> RoomPieces {
+            RoomPieces(walls: [w(0, 0, 12, 0, h[0], seen[0], low: low), w(12, 0, 12, 10, h[1], seen[1]), w(12, 10, 0, 10, h[2], seen[2]), w(0, 10, 0, 0, h[3], seen[3])])
+        }
+        // no top seen, the walls end at 6.2 ft and one at 5.9: nothing is known about the ceiling, and nothing is asked
+        let none = box([6.2, 6.2, 5.9, 6.2], [false, false, false, false]).room!
+        XCTAssertEqual(none.ceilingSeen, false)
+        XCTAssertEqual([none.isLow, none.asksAboutCeiling], [false, false])
+        XCTAssertEqual([none.ceilingText, none.lowNote], ["not scanned", ""])
+        XCTAssertEqual(none.squareFeet, 120, accuracy: 1e-6)
+        // the same walls with their tops seen: a ceiling of 6.2 ft that comes down to 5.9, as it was before
+        let all = box([6.2, 6.2, 5.9, 6.2], [true, true, true, true]).room!
+        XCTAssertNil(all.ceilingSeen)
+        XCTAssertEqual([all.isLow, all.asksAboutCeiling], [true, true])
+        XCTAssertEqual(all.ceilingText, "6.2'")
+        // one top seen at 8 ft, the others cut off at 6 ft: the ceiling is 8 ft, flat, and not low
+        let one = box([6, 8, 6, 6], [false, true, false, false])
+        XCTAssertEqual(one.ceiling?.highest, 8)
+        XCTAssertNil(one.ceiling?.lowest)
+        XCTAssertEqual([one.room?.ceilingSeen, one.room?.isLow], [nil, false])
+        // a slope seen from 5.2 to 9 ft is still asked about, and a wall cut off at 4.5 ft doesn't make it lower
+        let slope = box([9, 9, 9, 4.5], [true, true, true, false], low: 5.2)
+        XCTAssertEqual(slope.ceiling?.lowest, 5.2)
+        XCTAssertEqual(slope.room?.ceilingText, "5.2' to 9'")
+        XCTAssertEqual(slope.room?.asksAboutCeiling, true)
+        // a ceiling that was seen and is low stays low next to a wall that was cut off higher up: 6.8 to 7.4 ft
+        let low = box([6.8, 6.8, 6.8, 7.4], [true, true, true, false])
+        XCTAssertEqual(low.ceiling?.lowest, 6.8)
+        XCTAssertEqual(low.room?.asksAboutCeiling, true)
+    }
+
     // a quarter circle of 6 ft radius in many small pieces, on a 12 × 12 room: 144 − 36 + 9π = 136.27
     func testARoundWallBecomesAFewStraightOnes() {
         let round = stride(from: 0.0, through: 90, by: 2).map { a in p(6 + 6 * cos(a * .pi / 180), 6 + 6 * sin(a * .pi / 180)) }

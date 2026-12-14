@@ -6,10 +6,14 @@ public struct JobFolder: Sendable {
     public static let fileExtension = "cadencasa"
     /// Goes up whenever a job file gets something an older app would lose. An app never opens a file with a higher number,
     /// because saving it would throw away what it doesn't know. Files without a number are from before it existed.
-    /// 2: declarations for the PDF.
-    public static let format = 2
+    /// 2: declarations for the PDF. 3: a scanned room whose ceiling was not scanned.
+    public static let format = 3
     /// The lowest number that fits, so a job without anything new still opens in the app before this one.
-    static func format(of job: Job) -> Int { job.declarations == nil ? 1 : 2 }
+    static func format(of job: Job) -> Int {
+        // an older app would take a ceiling that was not scanned for a low one
+        if let s = job.sketch?.scan, (s.rooms + [s.unnamed?.room].compactMap { $0 }).contains(where: { $0.ceilingSeen == false }) { return 3 }
+        return job.declarations == nil ? 1 : 2
+    }
 
     public struct Entry: Identifiable, Hashable, Sendable {
         public var job: Job
