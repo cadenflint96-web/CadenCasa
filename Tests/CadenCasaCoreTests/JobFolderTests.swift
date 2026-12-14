@@ -10,7 +10,7 @@ final class JobFolderTests: XCTestCase {
 
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: folder.url) }
 
-    private func names() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: folder.url.path).filter { !$0.hasPrefix(".") }.sorted() }
+    private func names(_ f: JobFolder? = nil) throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: (f ?? folder).url.path).filter { !$0.hasPrefix(".") }.sorted() }
 
     private func house() -> SketchDoc {
         SketchDoc(areas: [SketchArea(id: 1, layer: "L1", points: [SketchPoint(0, 0), SketchPoint(40, 0, hidden: true), SketchPoint(40, 30), SketchPoint(0, 30)],
@@ -202,6 +202,52 @@ final class JobFolderTests: XCTestCase {
         var e = JobFolder.Entry(Job(address: "1 A St"))
         try folder.save(&e)
         XCTAssertEqual(e.url?.lastPathComponent, "1 A St 2.cadencasa") // the name is taken
+    }
+
+    // MARK: Saving at the same moment
+
+    /// Whether two saves get in each other's way is a matter of luck, so each case is tried ten times, in a folder of its own.
+    private func tries() -> [JobFolder] { (1...10).map { JobFolder(folder.url.appendingPathComponent("Try \($0)", isDirectory: true)) } }
+
+    private final class Outcomes: @unchecked Sendable {
+        private let lock = NSLock()
+        private var all: [JobFolder.Outcome] = []
+        func add(_ o: JobFolder.Outcome) { lock.withLock { all.append(o) } }
+        func count(_ o: JobFolder.Outcome) -> Int { lock.withLock { all.filter { $0 == o }.count } }
+    }
+
+    /// Eight changes to one job saved at the same moment: only the first finds the file as it was last seen, so the other seven get files of their own.
+    func testEightSavesOfOneJobAtOnceKeepEveryVersion() throws {
+        for f in tries() {
+            var e = JobFolder.Entry(Job(address: "1 A St"))
+            try f.save(&e)
+            let seen = e, outcomes = Outcomes()
+            DispatchQueue.concurrentPerform(iterations: 8) { n in
+                var mine = seen
+                mine.job.notes = "version \(n)"
+                do { outcomes.add(try f.save(&mine)) } catch { XCTFail("\(error)") }
+            }
+            let jobs = try f.load().jobs, name = f.url.lastPathComponent
+            XCTAssertEqual(jobs.map(\.job.notes).sorted(), (0..<8).map { "version \($0)" }, name)
+            XCTAssertEqual(Set(jobs.map(\.id)).count, 8, name)
+            XCTAssertEqual(try names(f).count, 8, name)
+            XCTAssertEqual([outcomes.count(.saved), outcomes.count(.keptBoth)], [1, 7], name)
+        }
+    }
+
+    /// Eight new jobs on one street saved at the same moment: no two get the same file name, so there are 8 files, "1 A St" to "1 A St 8".
+    func testEightNewJobsOnOneStreetAtOnceEachGetAFile() throws {
+        for f in tries() {
+            let outcomes = Outcomes()
+            DispatchQueue.concurrentPerform(iterations: 8) { n in
+                var e = JobFolder.Entry(Job(address: "1 A St", notes: "job \(n)"))
+                do { outcomes.add(try f.save(&e)) } catch { XCTFail("\(error)") }
+            }
+            let name = f.url.lastPathComponent
+            XCTAssertEqual(try names(f), (["1 A St"] + (2...8).map { "1 A St \($0)" }).map { $0 + ".cadencasa" }.sorted(), name)
+            XCTAssertEqual(try f.load().jobs.map(\.job.notes).sorted(), (0..<8).map { "job \($0)" }, name)
+            XCTAssertEqual(outcomes.count(.saved), 8, name)
+        }
     }
 
     // MARK: Reading the folder while the work goes on
