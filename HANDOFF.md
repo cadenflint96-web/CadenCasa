@@ -129,10 +129,12 @@
 - No CI on GitHub.
 - Homebrew is at `/opt/homebrew/bin`; Claude's shell does not load `~/.zprofile`.
 
-## Casa Grid (compared 2026-12-13)
-`/Users/cadenflint/CadenCasaGrid` is a copy of this project from just after PR #22, built on separately (branch `codex/grid-scanner`,
-app "Casa Grid", `com.cadenflint.cadencasa.grid`, no GitHub remote). Caden prefers this app's scan screen. Caden said yes to
-bringing its safety fixes over (below). Whether Casa Grid is then retired, and its tape-check tools, are still his to decide.
+## Casa Grid (compared 2026-12-13, retired the same day)
+Casa Grid was a copy of this project from just after PR #22, built on separately at `/Users/cadenflint/CadenCasaGrid` (branch
+`codex/grid-scanner`, app "Casa Grid", `com.cadenflint.cadencasa.grid`). Caden prefers this app's scan screen and had its
+safety fixes brought over (below). **Caden had the folder deleted on 2026-12-13** ("Just delete it"), without a backup: it was
+never on GitHub. It was moved to the Mac's Trash, so it is gone for good once the Trash is emptied. The "Casa Grid" app may
+still be on Caden's iPhone; removing it also removes any jobs saved only inside it.
 - **Never open one job in both apps.** Each drops the other's saved parts when it saves (Grid: tape checks, original room outlines,
   return checks, scan warnings; here: declarations, the format number, the room waiting for a label), and Grid counts a detached
   finished building as GLA.
@@ -153,10 +155,11 @@ bringing its safety fixes over (below). Whether Casa Grid is then retired, and i
   - "No wall behind this side" is still not carried into the sketch once the scan is placed. Where it would show is a question
     for the page design.
   - A place that can't be saved is not said on the screen. The place saved after an earlier room still works.
-- **Only in Grid, and Caden's to decide:** saved tape checks against the original inside outline, Mark position / Check return,
-  a whole-unit room total, simulator tests of the scan screens. Its hide-net button, distance shading and "move closer" are not wanted.
-- **Field tests waiting in Grid's HANDOFF.md:** a closed mirrored closet door left a 2.9 ft gap in the walls and the room came out
-  45 sq ft too big. Test 2 (mirror covered) and Test 3 (closet scanned from inside) have not been run.
+- **Was only in Grid, not brought over, and gone with it:** saved tape checks against the original inside outline, Mark
+  position / Check return, a whole-unit room total, simulator tests of the scan screens. If Caden wants one of these, it is
+  built here from scratch. Its hide-net button, distance shading and "move closer" were not wanted.
+- **From Grid's field notes:** a closed mirrored closet door left a 2.9 ft gap in the walls and the room came out 45 sq ft too
+  big. The follow-up tests (mirror covered; closet scanned from inside) were never run.
 
 ## Next steps, in order
 0. Caden scans one room up to the ceiling and one without looking up, and says what each shows (see Not checked).
