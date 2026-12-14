@@ -25,6 +25,9 @@ final class LidarCamera: RoomCamera {
     private enum Doing { case nothing, starting, finding, scanning, finishing, dropping }
     private var doing = Doing.nothing
     private var watch: Task<Void, Never>?
+    /// Rooms started so far, so a room that is worked out too late is not taken for the one after it. And the wait for the
+    /// room that is being worked out, which must not last forever.
+    private var round = 0, limit: Task<Void, Never>?, isWorking = false, wasHot = false
     private var away: (any NSObjectProtocol)?
     private var eyes: Task<Void, Never>?
     /// What the scanner has found in this room so far.
@@ -80,6 +83,23 @@ final class LidarCamera: RoomCamera {
         guard doing == .scanning else { return }
         doing = .finishing
         capture.stop(pauseARSession: false)
+        limitWork()
+    }
+
+    /// Stopping the scanner and working out the room take a second or two. After half a minute they won't come any more:
+    /// the room is given up, so the page doesn't wait forever. The rooms before it are saved already.
+    private func limitWork() {
+        limit?.cancel()
+        let mine = round
+        limit = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(30))
+            guard let self, !Task.isCancelled, self.doing == .finishing, self.round == mine else { return }
+            self.watch?.cancel()
+            // when the scanner never said it stopped, its word may still come: it must not be taken for the next room's
+            self.doing = self.isWorking ? .nothing : .dropping
+            self.jot("gave up on this room after 30 s, " + (self.isWorking ? "it was being worked out" : "the scanner did not stop"))
+            self.onEvent?(.stopped("Working out this room took too long. Scan it again. The rooms before it are saved."))
+        }
     }
 
     func drop() {
@@ -95,6 +115,7 @@ final class LidarCamera: RoomCamera {
 
     func end() {
         watch?.cancel()
+        limit?.cancel()
         ears.heard = nil
         onEvent = nil
         eyes?.cancel()
@@ -117,9 +138,15 @@ final class LidarCamera: RoomCamera {
         eyes = Task { [weak self] in
             var last = 0.0
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(0.09))
+                // a hot phone gets fewer looks: the net is only for the eye, the measuring is the scanner's
+                let hot = ProcessInfo.processInfo.thermalState == .serious || ProcessInfo.processInfo.thermalState == .critical
+                try? await Task.sleep(for: .seconds(hot ? 0.3 : 0.09))
                 guard let self, !Task.isCancelled else { return }
                 guard self.doing == .scanning, let f = self.ar.currentFrame, f.timestamp != last else { continue }
+                if hot != self.wasHot {
+                    self.wasHot = hot
+                    self.jot(hot ? "the phone is hot: the net gets a look three times a second" : "the phone cooled down: ten looks a second again")
+                }
                 self.point(f.camera)
                 // where the phone isn't sure of its place, the net would end up beside the walls
                 guard case .normal = f.camera.trackingState else { continue }
@@ -206,13 +233,23 @@ final class LidarCamera: RoomCamera {
         ar.run(c, options: [.resetTracking, .removeExistingAnchors])
         watch?.cancel()
         watch = Task { [weak self] in
-            var good = 0
+            var check = PlaceCheck(start: start)
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(0.2))
                 guard let self, self.doing == .finding, !Task.isCancelled else { return }
-                // a few good looks in a row
-                if let f = self.ar.currentFrame, f.timestamp > start, case .normal = f.camera.trackingState { good += 1 } else { good = 0 }
-                if good >= 4 { self.run(); return }
+                var sure: Double?
+                if let f = self.ar.currentFrame, case .normal = f.camera.trackingState { sure = f.timestamp }
+                switch check.ask(now: ProcessInfo.processInfo.systemUptime, sure: sure) {
+                case .waiting: continue
+                case .found: self.run(); return
+                case .gaveUp:
+                    // looking on forever would only heat the phone: the page says where to stand and offers to try again
+                    self.doing = .nothing
+                    self.ar.pause()
+                    self.jot("did not find its place in \(Int(PlaceCheck.patience)) s")
+                    self.onEvent?(.stopped("The iPhone didn’t find its place again."))
+                    return
+                }
             }
         }
     }
@@ -222,6 +259,9 @@ final class LidarCamera: RoomCamera {
         c.isCoachingEnabled = false
         knowsPlace = true
         doing = .scanning
+        round += 1
+        isWorking = false
+        limit?.cancel()
         found = nil
         dark = 0
         capture.run(configuration: c)
@@ -243,13 +283,22 @@ final class LidarCamera: RoomCamera {
 
     /// The camera was cut off. Where it is now has to be found again, so the room it was in is not kept.
     private func lostSight() {
+        if doing == .finding {
+            // it was still looking for its place: that starts over, and the time away doesn't count against it
+            watch?.cancel()
+            doing = .nothing
+            ar.pause()
+            onEvent?(.stopped("The camera was interrupted."))
+            return
+        }
         guard knowsPlace else { return }
         knowsPlace = false
-        let was = doing
-        if was == .scanning {
+        if doing == .scanning {
+            // it stays "dropping" until the scanner says it stopped. Its word comes a moment later, and would otherwise be
+            // taken for the end of the next room.
             doing = .dropping
+            watch?.cancel()
             capture.stop(pauseARSession: true)
-            doing = .nothing
             onEvent?(.stopped("The camera was interrupted."))
         }
     }
@@ -275,6 +324,7 @@ final class LidarCamera: RoomCamera {
             case .scanning:
                 // it stopped by itself: what it has may still be a whole room
                 doing = .finishing
+                limitWork()
                 build(data, note: error.map(Self.words) ?? "The scanner stopped by itself.")
             case .dropping: doing = .nothing
             case .nothing, .starting, .finding: break
@@ -285,8 +335,13 @@ final class LidarCamera: RoomCamera {
     private func build(_ data: CapturedRoomData, note: String) {
         watch?.cancel()
         noteNet()
+        isWorking = true
+        let mine = round
         Task {
             let built = await Task.detached { try? await RoomBuilder(options: []).capturedRoom(from: data) }.value
+            // given up in the meantime, or the page is gone: this room is nobody's any more
+            guard mine == round, doing == .finishing else { return jot("a room was worked out too late and left out") }
+            limit?.cancel()
             let room = built.flatMap { RoomPieces($0).room }
             if let built {
                 let pieces = RoomPieces(built)
@@ -298,7 +353,6 @@ final class LidarCamera: RoomCamera {
                 Task.detached { if let d = try? JSONEncoder().encode(built) { try? memory.write(d, to: room.id.uuidString + ".json") } }
                 remember()
             }
-            guard doing == .finishing else { return }
             doing = .nothing
             onEvent?(.finished(room, note: note))
         }
@@ -307,9 +361,15 @@ final class LidarCamera: RoomCamera {
     /// Saves what the place looks like, so the scan can go on after a break or when the app was closed.
     private func remember() {
         let memory = memory
-        ar.getCurrentWorldMap { map, _ in
-            guard let map, let d = try? NSKeyedArchiver.archivedData(withRootObject: map, requiringSecureCoding: true) else { return }
-            try? memory.write(d, to: memory.place.lastPathComponent)
+        ar.getCurrentWorldMap { map, error in
+            do {
+                guard let map else { throw error ?? CocoaError(.fileWriteUnknown) }
+                try memory.write(NSKeyedArchiver.archivedData(withRootObject: map, requiringSecureCoding: true), to: memory.place.lastPathComponent)
+            } catch {
+                // the place as it was after an earlier room is still there, if there was one
+                let why = String(describing: error)
+                Task { @MainActor [weak self] in self?.jot("the place could not be saved: \(why)") }
+            }
         }
     }
 

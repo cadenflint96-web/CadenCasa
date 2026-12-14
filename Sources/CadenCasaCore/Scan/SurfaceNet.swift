@@ -61,12 +61,21 @@ public struct SurfaceNet {
         var isTouched = false
         var drawn = 0
         var hasNet = false
+        /// The look that last reached it.
+        var seen = 0
     }
 
     private var blocks: [SIMD3<Int32>: Block] = [:]
     private var looks = 0
+    /// The most blocks it keeps, and those that had to go and still have their piece of net on the picture.
+    private let room: Int
+    private var gone: Set<SIMD3<Int32>> = []
+    var blockCount: Int { blocks.count }
 
-    public init() {}
+    /// 4,096 blocks are about 4,000 square yards of surface, more than a floor of any house has, and 128 MB of cells. Past
+    /// that the blocks nobody looked at for the longest go, so a very long scan can't use up the phone's memory. Their net
+    /// comes back when the camera looks there again.
+    public init(blocks: Int = 4096) { room = max(1, blocks) }
 
     private static func key(_ p: SIMD3<Float>) -> SIMD3<Int32> { SIMD3<Int32>((p / (cell * Float(side))).rounded(.down)) }
 
@@ -102,7 +111,14 @@ public struct SurfaceNet {
             let b = blocks[k] ?? Block()
             blocks[k] = b
             b.isTouched = true
+            b.seen = looks
             Self.update(b, k, l, faces, back)
+        }
+        if blocks.count > room {
+            for (k, b) in blocks.sorted(by: { $0.value.seen < $1.value.seen }).prefix(blocks.count - room) {
+                if b.hasNet { gone.insert(k) }
+                blocks[k] = nil
+            }
         }
     }
 
@@ -173,7 +189,8 @@ public struct SurfaceNet {
     public mutating func changes(_ most: Int = 12) -> [Piece] {
         let due = blocks.filter { $0.value.isTouched && ($0.value.news >= 12 || looks - $0.value.drawn >= 20) }
             .sorted { $0.value.news > $1.value.news }.prefix(most)
-        var out: [Piece] = []
+        var out = gone.filter { blocks[$0] == nil }.map { Piece(id: $0, points: [], corners: []) }
+        gone = []
         for (k, b) in due {
             b.news = 0
             b.isTouched = false

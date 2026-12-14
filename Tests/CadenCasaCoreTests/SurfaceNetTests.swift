@@ -94,6 +94,29 @@ final class SurfaceNetTests: XCTestCase {
         XCTAssertTrue(all(&n, look { _, _ in 2 }, times: 1).isEmpty)
     }
 
+    // Twenty stops along a hallway, 4 m apart, with room for 32 blocks: never more than 32 are kept or drawn, the net at the
+    // start is taken off the picture, and it comes back when the camera looks there again.
+    func testAVeryLongScanKeepsOnlyTheNewestBlocks() {
+        var n = SurfaceNet(blocks: 32)
+        var drawn = Set<SIMD3<Int32>>(), first = Set<SIMD3<Int32>>()
+        for stop in 0..<20 {
+            for p in all(&n, look(z: Float(stop * 4)) { _, _ in 2 }, times: 3) {
+                if p.corners.isEmpty { drawn.remove(p.id) } else { drawn.insert(p.id) }
+            }
+            if stop == 0 { first = drawn }
+            XCTAssertLessThanOrEqual(n.blockCount, 32)
+            XCTAssertLessThanOrEqual(drawn.count, 32)
+        }
+        XCTAssertFalse(first.isEmpty)
+        XCTAssertTrue(drawn.isDisjoint(with: first))
+        XCTAssertTrue(all(&n, look { _, _ in 2 }, times: 3).contains { first.contains($0.id) && !$0.corners.isEmpty })
+        // a house never gets there: the same hallway with the usual room keeps everything
+        var whole = SurfaceNet()
+        var kept = Set<SIMD3<Int32>>()
+        for stop in 0..<20 { for p in all(&whole, look(z: Float(stop * 4)) { _, _ in 2 }, times: 3) where !p.corners.isEmpty { kept.insert(p.id) } }
+        XCTAssertTrue(first.isSubset(of: kept))
+    }
+
     func testSpeed() {
         var n = SurfaceNet()
         let l = DepthLook(width: 256, height: 192, meters: (0..<192).flatMap { y in (0..<256).map { x in 2.5 + Float(x) / 256 } }, trust: Array(repeating: 2, count: 256 * 192), focal: [210, 210], middle: [127.5, 95.5], place: matrix_identity_float4x4)
