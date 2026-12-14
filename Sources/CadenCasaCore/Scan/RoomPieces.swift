@@ -10,13 +10,17 @@ public struct RoomPieces: Sendable, Equatable {
         /// The top of the wall above the floor, where it is highest and where it is lowest.
         public var height: Double, lowest: Double
         public var isCurved: Bool
+        /// The scanner followed the wall up to its top edge. Where it didn't, the wall ends where the camera stopped looking,
+        /// and its height says nothing about the ceiling.
+        public var topSeen: Bool
 
-        public init(a: SketchPoint, b: SketchPoint, height: Double, lowest: Double? = nil, isCurved: Bool = false) {
+        public init(a: SketchPoint, b: SketchPoint, height: Double, lowest: Double? = nil, isCurved: Bool = false, topSeen: Bool = true) {
             self.a = a
             self.b = b
             self.height = height
             self.lowest = lowest ?? height
             self.isCurved = isCurved
+            self.topSeen = topSeen
         }
 
         var length: Double { G.dist(a, b) }
@@ -85,12 +89,14 @@ public struct RoomPieces: Sendable, Equatable {
         return Self.isUsable(f) ? Self.counterclockwise(f) : nil
     }
 
-    /// The highest wall, and the lowest top when that is clearly lower.
-    public var ceiling: (highest: Double, lowest: Double?)? {
+    /// The highest wall, and the lowest top when that is clearly lower. Only a wall whose top was seen can say that the ceiling
+    /// is low. `seen` is false when no wall's top was: then the height is only how far up the scanner looked.
+    public var ceiling: (highest: Double, lowest: Double?, seen: Bool)? {
         let all = walls.filter { $0.height >= 4 && $0.length >= 1.5 }
         guard let high = all.map(\.height).max() else { return nil }
-        let low = all.map(\.lowest).filter { $0 >= 4 }.min() ?? high
-        return (ScanMath.fine(high), high - low > 0.5 ? ScanMath.fine(low) : nil)
+        let tops = all.filter(\.topSeen)
+        let low = tops.map(\.lowest).filter { $0 >= 4 }.min() ?? high
+        return (ScanMath.fine(high), high - low > 0.5 ? ScanMath.fine(low) : nil, !tops.isEmpty)
     }
 
     /// Nil when there is not enough to make a room of.
@@ -98,6 +104,7 @@ public struct RoomPieces: Sendable, Equatable {
         guard let outline, let ceiling else { return nil }
         var r = ScannedRoom(outline: outline.map { SketchPoint(ScanMath.fine($0.x), ScanMath.fine($0.y)) }, ceiling: ceiling.highest, lowest: ceiling.lowest, saw: saw, called: called)
         r.unseen = Self.unseen(outline, walls)
+        if !ceiling.seen { r.ceilingSeen = false }
         return r
     }
 
@@ -145,8 +152,10 @@ extension ScannedRoom {
     /// Apple's scanner is made for rooms up to about 30 ft.
     public static let longest = 30.0
 
-    /// "ceiling 8'", "ceiling 5.2' to 9'"
-    public var ceilingText: String { (lowest.map { SketchFormat.length(ScanMath.tenth($0)) + " to " } ?? "") + SketchFormat.length(ScanMath.tenth(ceiling)) }
+    /// "ceiling 8'", "ceiling 5.2' to 9'", "ceiling not scanned"
+    public var ceilingText: String {
+        ceilingSeen == false ? "not scanned" : (lowest.map { SketchFormat.length(ScanMath.tenth($0)) + " to " } ?? "") + SketchFormat.length(ScanMath.tenth(ceiling))
+    }
 
     /// Said on the room page when some of the ceiling is under 7 ft.
     public var lowNote: String {

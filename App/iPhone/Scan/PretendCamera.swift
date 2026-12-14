@@ -56,7 +56,7 @@ final class PretendCamera: RoomCamera {
                 let up = SIMD3<Float>(0, Float(r.ceiling * 0.3048), 0), ends = (0..<n).map { (Self.at(o[$0], r), Self.at(o[($0 + 1) % o.count], r)) }
                 self?.net.outline(ends.map { [$0, $1, $1 + up, $0 + up] })
                 self?.find(ends, up)
-                self?.onEvent?(.sees(RoomPieces(walls: (0..<n).map { .init(a: o[$0], b: o[($0 + 1) % o.count], height: r.ceiling) }, saw: r.saw)))
+                self?.onEvent?(.sees(RoomPieces(walls: (0..<n).map { .init(a: o[$0], b: o[($0 + 1) % o.count], height: r.ceiling, topSeen: r.ceilingSeen != false) }, saw: r.saw)))
             }
         }
     }
