@@ -114,8 +114,9 @@ extension Sketcher {
 
     // MARK: Taps
 
-    /// The red dots: real corners, and where an arrow can jump to. Straight up, down, left and right show every dot; a
-    /// slanted arrow shows only its next one, or the screen would fill up.
+    /// The red dots: real corners, and where an arrow can jump to. Only the next dot each way shows, counted from the end
+    /// of the line (the waiting wall's end, else the last corner), as in TOTAL. More than that fills the screen with dots
+    /// that look random.
     package func dots(end: SketchPoint?) -> (corners: [SketchPoint], inLine: [SketchPoint]) {
         let pen = doc.pen, now = end ?? pen
         var real: [SketchPoint] = [], line: [SketchPoint] = []
@@ -123,10 +124,9 @@ extension Sketcher {
             !G.near(p, pen) && !G.near(p, now) && !real.contains { G.near(p, $0) } && !line.contains { G.near(p, $0) }
         }
         for p in doc.corners(ghosts: false) where isNew(p) { real.append(SketchPoint(p.x, p.y)) }
-        for from in [pen] + (end.map { [$0] } ?? []) {
-            for th in [0.0, 90, 180, 270] { for p in doc.jumps(from: from, th, ghosts: showOthers) where isNew(p) { line.append(p) } }
+        for th in [0.0, 90, 180, 270, 45, 135, 225, 315] {
+            if let p = doc.jumps(from: now, th, ghosts: showOthers).first, isNew(p) { line.append(p) }
         }
-        for th in [45.0, 135, 225, 315] { if let p = doc.jumps(from: now, th, ghosts: showOthers).first, isNew(p) { line.append(p) } }
         return (real, line)
     }
 

@@ -180,19 +180,23 @@ extension SketchDoc {
         areas.filter { ghosts || $0.layer == layer.id }.flatMap(\.points) + layer.chain.points + layer.parked.flatMap(\.points)
     }
 
-    /// The red dots an arrow can reach from a spot, nearest first: every place on the way that is in line with a corner
-    /// (straight across or straight up and down), and every slanted wall it meets.
+    /// The red dots an arrow can reach from a spot, nearest first.
+    /// A straight arrow (across, or up and down): every place on the way that is in line with a corner, and every slanted
+    /// wall it meets. A slanted arrow: only real things on its line, a corner it runs exactly into or a drawn wall it
+    /// meets. A place that is merely level with a corner is not one, or lone dots show up far from the drawing.
     func jumps(from: SketchPoint, _ degrees: Double, ghosts: Bool) -> [SketchPoint] {
-        let u = G.unit(degrees), cs = corners(ghosts: ghosts)
+        let u = G.unit(degrees), cs = corners(ghosts: ghosts), slanted = abs(u.x) > 1e-9 && abs(u.y) > 1e-9
         var ts: [Double] = []
         func add(_ t: Double) { if t > G.snap { ts.append(t) } }
         for p in cs {
-            if abs(u.x) > 1e-9 { add((p.x - from.x) / u.x) }
-            if abs(u.y) > 1e-9 { add((p.y - from.y) / u.y) }
+            let dx = p.x - from.x, dy = p.y - from.y
+            if slanted {
+                if abs(dx * u.y - dy * u.x) < G.snap { add(dx * u.x + dy * u.y) }
+            } else if abs(u.x) > 1e-9 { add(dx / u.x) } else { add(dy / u.y) }
         }
         let far = SketchPoint(from.x + u.x, from.y + u.y)
         for a in onLayer() {
-            for (p, q) in G.walls(a.points) where abs(p.x - q.x) >= G.snap && abs(p.y - q.y) >= G.snap {
+            for (p, q) in G.walls(a.points) where slanted || abs(p.x - q.x) >= G.snap && abs(p.y - q.y) >= G.snap {
                 if let m = G.cross(from, far, p, q), m.u > -1e-6, m.u < 1 + 1e-6 { add(m.t) }
             }
         }
@@ -215,13 +219,16 @@ extension SketchDoc {
         return (atan2(b.y - a.y, b.x - a.x) * 180 / .pi + 360).truncatingRemainder(dividingBy: 360)
     }
 
-    /// The blue dot: where the last angled wall would end if it were repeated (same turn, same length).
+    /// The blue dot: where the last angled wall would end if it were repeated (same turn, same length). Only after a
+    /// turn gentler than a square corner, the kind a bay window or an octagon is made of. After a sharp turn the repeat
+    /// doubles back across the drawing and lands somewhere that means nothing.
     public var repeatDot: SketchPoint? {
         let pts = layer.chain.points, n = pts.count
         guard n >= 3 else { return nil }
-        let h1 = Self.heading(Array(pts.dropLast())), h2 = Self.heading(pts), turn = h2 - h1
-        let off = abs((turn.truncatingRemainder(dividingBy: 90) + 90).truncatingRemainder(dividingBy: 90))
-        if off < 0.5 || off > 89.5 { return nil }
+        let h1 = Self.heading(Array(pts.dropLast())), h2 = Self.heading(pts)
+        var turn = (h2 - h1).truncatingRemainder(dividingBy: 360)
+        if turn > 180 { turn -= 360 } else if turn <= -180 { turn += 360 }
+        if abs(turn) < 0.5 || abs(turn) > 89.5 { return nil }
         let l = G.dist(pts[n - 1], pts[n - 2]), u = G.unit(G.r6(h2 + turn))
         let end = SketchPoint(G.r6(pts[n - 1].x + u.x * l), G.r6(pts[n - 1].y + u.y * l))
         return G.near(end, pts[0]) ? SketchPoint(pts[0].x, pts[0].y) : end

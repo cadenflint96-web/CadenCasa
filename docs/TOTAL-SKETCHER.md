@@ -90,6 +90,19 @@ While a shape is open:
   10.1', 84°, legs 10' and 1'. Enter closes it at 95 sq ft.
 - In Place Cursor, a swipe with no number does nothing.
 
+### Dots while drawing (checked through iPhone Mirroring, 2026-12-13)
+Drawn: 10' up; one wall 5' across and 10' down; a no-number swipe up plus 5' right (one angled wall); 3' down; 2' right.
+- Pale red dots show only at the **next lined-up spot in each straight direction**, counted from the end of the line.
+  With the end at (10, 7) and corners at x = 0, 5 and 10, the dots were (5, 7) and (10, 0). Not (0, 7) as well.
+- When the next stop that way is a real corner, nothing pale shows beyond it.
+- While a wall is waiting, the dots are counted from its end, not from the last corner.
+- While an angled wall is waiting, its two leg corners show as dots, with grey brackets giving the legs.
+- No dot where a line would cross a slanted wall. No slanted dots: a diagonal swipe with no number does nothing.
+- Nothing offers to repeat the last angled wall.
+- The angle (a red arc with a number, the turn from straight on) shows only while the wall waits. After enter it is gone.
+- The way back is the grey shading and the two numbers at the top right. No line, no length.
+- Legs add up until enter: a second swipe before enter bends the waiting wall into one angled wall.
+
 ### Angles
 - Type the length, press `ang`, type the turn, touch a direction. FLIP swaps the angle for the one that makes
   180° with it (30° and 150°).
