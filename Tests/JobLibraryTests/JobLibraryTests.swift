@@ -303,4 +303,25 @@ final class JobLibraryTests: XCTestCase {
         await l.refresh()
         XCTAssertEqual(l.jobs.count, 0)
     }
+
+    /// The file can't be moved to the Trash: the job stays in the list, and what was typed last is kept and saved later, not taken for saved.
+    func testADeleteThatFailsLosesNothing() async throws {
+        var l = await launch()
+        job(l, "1 A St", "before")
+        l.save()
+        l.edit(l.openID!) { $0.notes = "after" }
+        try lock(own, true)
+        l.delete(l.jobs[0].id)
+        XCTAssertEqual(l.jobs.map(\.job.notes), ["after"])
+        XCTAssertTrue(l.problem?.hasPrefix("“1 A St” couldn’t be deleted: ") == true, l.problem ?? "")
+        XCTAssertTrue(l.problem?.hasSuffix("A copy is kept on this iPhone, and it will be tried again.") == true, l.problem ?? "")
+        XCTAssertTrue(l.isSafe)
+        XCTAssertEqual(names(root.appending(path: "rescue")).count, 1)
+        l = await launch() // still can't be written
+        XCTAssertEqual(l.jobs.map(\.job.notes), ["after"])
+        try lock(own, false)
+        l.save()
+        XCTAssertEqual(try JobFolder(own).load().jobs.map(\.job.notes), ["after"])
+        XCTAssertEqual(names(root.appending(path: "rescue")), [])
+    }
 }
