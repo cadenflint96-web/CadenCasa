@@ -4,6 +4,8 @@ import XCTest
 final class ManualEntryTests: XCTestCase {
     func testLengthParser() {
         XCTAssertEqual(LengthParser.feet(from: "42.5"), 42.5)
+        // "inf" and "nan" are numbers to Swift, not lengths
+        for word in ["inf", "infinity", "nan", "inf'", "inf\"", "1e400"] { XCTAssertNil(LengthParser.feet(from: word), word) }
         XCTAssertEqual(LengthParser.feet(from: "42'6\""), 42.5)
         XCTAssertEqual(LengthParser.feet(from: "42' 6\""), 42.5)
         XCTAssertEqual(LengthParser.feet(from: "42'6"), 42.5)

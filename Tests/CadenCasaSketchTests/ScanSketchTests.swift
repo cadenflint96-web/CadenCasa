@@ -536,6 +536,18 @@ final class ScanSketchTests: XCTestCase {
         XCTAssertEqual(b.check.noCeiling, "")
     }
 
+    // The question says the height that was measured, not 7'.
+    func testACeilingJustUnderSevenFeetIsAskedOnTheCheckPage() {
+        let b = SketchBench().scan(1, .condo).say("Closet or wall")
+        b.s.changeScan { $0.rooms[2].ceiling = 6.96 }
+        XCTAssertEqual(b.check.cards.map(\.title), ["Bedroom 1 has a 6.96' ceiling"])
+        b.say("Count it as finished")
+        XCTAssertEqual(b.check.said.map(\.title).last, "Bedroom 1, 6.96' ceiling: finished")
+        XCTAssertTrue(b.check.needs.isEmpty)
+        b.s.changeScan { $0.rooms[2].ceiling = 7 }
+        XCTAssertTrue(b.check.cards.isEmpty)
+    }
+
     func testASlopedCeilingIsAsked() {
         let b = SketchBench().scan(1, .condo).say("Closet or wall")
         b.s.changeScan { $0.rooms[2].lowest = 5.2 }

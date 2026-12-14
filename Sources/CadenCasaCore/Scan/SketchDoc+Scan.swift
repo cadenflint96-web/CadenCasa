@@ -64,7 +64,8 @@ extension SketchDoc {
             if !p.rooms.isEmpty, p.rooms.allSatisfy({ scan.rooms[$0].isGarage }) {
                 alone.formUnion(p.rooms)
                 let id = add(p.corners, .garage, kind: ScannedRoom.garage, name: ScannedRoom.garage)
-                if main == nil, shape.parts.count == 1 { main = id }
+                // garages come last, so this is only the first of a scan that is nothing but garages
+                if main == nil { main = id }
             } else {
                 let id = add(p.corners)
                 if main == nil { main = id }

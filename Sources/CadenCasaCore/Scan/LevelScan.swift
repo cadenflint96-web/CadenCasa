@@ -95,7 +95,7 @@ public struct ScannedRoom: Codable, Hashable, Sendable, Identifiable {
     /// Some of the ceiling is under 7 ft, so someone has to say how the room counts. A garage is not living area anyway.
     public var asksAboutCeiling: Bool { isLow && !isGarage }
     /// A ceiling that was not scanned is not a low one: nothing was measured there.
-    public var isLow: Bool { ceilingSeen != false && ScanMath.tenth(lowest ?? ceiling) < 7 }
+    public var isLow: Bool { ceilingSeen != false && ScanMath.isUnderSeven(lowest ?? ceiling) }
 }
 
 /// A space nobody scanned, and what Caden said it is.

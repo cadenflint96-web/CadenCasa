@@ -76,6 +76,14 @@ public struct ScanShape: Sendable {
     /// What 0,0 on the sketch is here.
     public var x0: Double, y0: Double
 
+    /// A mark is for the one wall its spot lies on. Another wall on the same line, further along, is not meant: of two homes
+    /// in a row only one may have a neighbor there.
+    static func marks(_ mark: SharedWall, a: P, b: P, out: (x: Double, y: Double), turn: Double) -> Bool {
+        let p = ScanSquare.turned(mark.spot, -turn), way = ScanSquare.turned(P(mark.outX, mark.outY), -turn)
+        let x = p.x - a.x, y = p.y - a.y, along = y * out.x - x * out.y
+        return out.x * way.x + out.y * way.y > 0.99 && abs(x * out.x + y * out.y) < 0.5 && along >= 0 && along <= G.dist(a, b)
+    }
+
     public init?(_ scan: LevelScan) {
         let raw = scan.rooms.map(\.outline).filter { $0.count >= 3 }
         guard raw.count == scan.rooms.count, !raw.isEmpty else { return nil }
@@ -109,14 +117,11 @@ public struct ScanShape: Sendable {
         let around = whole.loops.filter { G.signedArea($0) > 0 }
         let outer = around.enumerated().filter { i, l in !around.enumerated().contains { $0 != i && ScanRegion([$1]).contains(ScanMath.middle(of: ScanRegion([l]))) && G.signedArea($1) > G.signedArea(l) } }
             .map { ScanSquare.straight($0.element, squaring: false) }.sorted { G.signedArea($0) > G.signedArea($1) }
-        let shared = scan.shared.map { (p: ScanSquare.turned($0.spot, -turn), out: ScanSquare.turned(P($0.outX, $0.outY), -turn)) }
         var key = 0
         parts = outer.map { pts in
             let walls = G.walls(pts).map { w -> Wall in
                 let l = G.dist(w.a, w.b), out = (x: (w.b.y - w.a.y) / l, y: -(w.b.x - w.a.x) / l)
-                let isShared = shared.contains { s in
-                    out.x * s.out.x + out.y * s.out.y > 0.99 && abs((s.p.x - w.a.x) * out.x + (s.p.y - w.a.y) * out.y) < 0.5
-                }
+                let isShared = scan.shared.contains { Self.marks($0, a: w.a, b: w.b, out: out, turn: turn) }
                 let added: WallAdded = scan.home == .condo ? .none : scan.home == .townhome && isShared ? .half : .full
                 key += 1
                 return Wall(a: w.a, b: w.b, out: out, added: added, feet: added.feet(scan.wall), key: key - 1)

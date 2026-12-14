@@ -62,8 +62,27 @@ final class RoomPiecesTests: XCTestCase {
         XCTAssertEqual(box(9, 5.2).ceiling?.lowest, 5.2)
         XCTAssertEqual(box(9, 5.2).room?.asksAboutCeiling, true)
         XCTAssertEqual(box(8, 8).room?.asksAboutCeiling, false)
-        XCTAssertEqual(box(6.96, 6.96).room?.asksAboutCeiling, false) // 7.0 to a tenth
         XCTAssertEqual(box(6.9, 6.9).room?.asksAboutCeiling, true)
+    }
+
+    // 6.96 ft is 6 ft 11.5 in: 7.0 to a tenth, but under the 7 ft that finished area needs. 6.996 ft is 7.00 to an eighth of an inch.
+    func testACeilingJustUnderSevenFeetIsAskedAndSaysItsHeight() {
+        func box(_ h: Double, _ low: Double) -> ScannedRoom? { RoomPieces(walls: [wall(0, 0, 12, 0, h, low), wall(12, 0, 12, 10, h), wall(12, 10, 0, 10, h, low), wall(0, 10, 0, 0, low)]).room }
+        XCTAssertEqual(box(6.96, 6.96)?.asksAboutCeiling, true)
+        XCTAssertEqual(box(6.96, 6.96)?.ceilingText, "6.96'")
+        XCTAssertEqual(box(6.96, 6.96)?.lowNote, "The ceiling is 6.96', under 7′. You decide how it counts at the end.")
+        XCTAssertEqual(box(6.94, 6.94)?.ceilingText, "6.9'")
+        for h in [6.996, 7, 7.04] {
+            XCTAssertEqual(box(h, h)?.asksAboutCeiling, false, "\(h)")
+            XCTAssertEqual(box(h, h)?.ceilingText, "7'", "\(h)")
+        }
+        // walls that read 6.8 and 7.2 are 0.4 apart, which is the scanner's between 8.0 and 8.4, but not across 7
+        XCTAssertEqual(box(7.2, 6.8)?.lowest, 6.8)
+        XCTAssertEqual(box(7.2, 6.8)?.asksAboutCeiling, true)
+        XCTAssertEqual(box(7.2, 6.8)?.ceilingText, "6.8' to 7.2'")
+        XCTAssertNil(box(8.4, 8)?.lowest)
+        XCTAssertNil(box(6.8, 6.4)?.lowest)
+        XCTAssertEqual(box(6.8, 6.4)?.asksAboutCeiling, true)
     }
 
     // A wall the scanner never followed up to the ceiling ends where the camera stopped looking. 12 × 10 = 120 sq ft either way.
