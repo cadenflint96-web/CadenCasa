@@ -1,4 +1,4 @@
-# Handoff (2026-12-13, after the audit, the UAD 3.6 answers, the scan map, the ceiling that was not scanned and the safety fixes)
+# Handoff (2026-12-13, after the audit, the UAD 3.6 answers, the scan map, the ceiling that was not scanned, the safety fixes and fewer dots in the sketcher)
 
 ## Where we are against the build order (PROJECT_BRIEF.md §13)
 
@@ -68,7 +68,7 @@
 - Bundle ID `com.cadenflint.cadencasa`, document type `com.cadenflint.cadencasa.job`, iOS 17 / macOS 14 minimum, iPhone only on iOS, portrait only.
 
 ## What was checked (2026-12-13)
-- `swift test`: 273 tests pass (139 core, 118 sketch, 16 for the app's job list). Mac and iPhone builds succeed.
+- `swift test`: 275 tests pass (139 core, 120 sketch, 16 for the app's job list). Mac and iPhone builds succeed.
 - **The safety fixes** each have a test that fails on the code before them: the shared wall (282, not 276), the two garages,
   the ceiling at 6.96 ft, the damaged job files, the eight saves at once, the delete that fails, finding the place (`PlaceCheck`)
   and the net's limit. The camera's own part of them only compiles here: see Not checked.

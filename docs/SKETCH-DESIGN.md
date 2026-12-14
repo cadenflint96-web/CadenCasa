@@ -127,7 +127,8 @@ Drawing
 - (2) The angle key asks for the **turn from the last wall** (starts at 30°), then one of two directions on a picture.
   Flip gives the other angle (150°). This replaces the compass angles in mockup 1.
 - (3) Tapping a red dot aims a wall at it. It still waits for enter.
-- (4) A blue dot repeats the last angled wall: same turn, same length.
+- (4) A blue dot repeats the last angled wall: same turn, same length. (Round 12: only after a turn gentler than a
+  square corner.)
 - (5) While drawing: feet left to the start, the right-angle mark, and a dotted line back to the start with its length.
   Corner angles show only when the corner is not square.
 - (6) In Cursor, a number and an arrow move exactly that far. An arrow alone goes to the next corner.
@@ -262,7 +263,8 @@ How mockup 3 does it (same link):
   Every jump lands on a dot that was already showing. Back on the starting corner, nothing is waiting.
 - It stops at in-line places too, not only real corners. Going right along the top of Caden's house it stops above the
   garage corner (15') before the far corner (35').
-- For the slanted arrows only the next dot shows, or the screen would fill with dots.
+- (Changed in Round 12.) A slanted arrow stops only at real things: a corner it runs exactly into, or a drawn wall it
+  meets. Only the next dot each way shows.
 - The slanted arrows are hidden while a straight wall is selected in Modify.
 
 - *Gap warning.* Works for anything that lay against the moved wall (porch, garage, patio), whichever of the two areas
@@ -285,7 +287,7 @@ Hand answers for unit tests (185 cases were checked in all):
 | 12 × 8 notch in the middle of a wall of a 30 × 20 house | outline **504**, 8 corners |
 | 30 × 50 house drawn over a 30 × 10 garage across its middle | two parts of **600** |
 | Video: 10' at 45° from the top left corner, then up, right, right, down, down | (7.1, 0), (15, 0), (35, 0), (35, −7.1), (35, −30) |
-| ↘ from that corner with no number, twice | **21.2'** (in line with 15'), then **42.4'** (the bottom wall) |
+| ↘ from that corner with no number | **42.4'** (the bottom wall). Before Round 12 it stopped first at 21.2', in line with 15' |
 | 30 × 20 house, 12 × 8 porch below it, house wall moved 2' away | house **540**, porch **96**, **2'** gap along **12'** |
 | The same wall moved 2' into the porch | 24 sq ft overlap flagged, no gap |
 | Then 5' back the other way | **3'** gap |
@@ -555,6 +557,28 @@ Caden: "If I don't scan an area floor to ceiling, it always assumes the ceiling 
 
 - **A ceiling just under 7 ft** (2026-12-13) says its height to a hundredth, so the question doesn't read "has a 7' ceiling":
   "Bedroom 1 has a 6.96' ceiling", and "ceiling 6.96'" on the room's page. Every other height stays to a tenth.
+
+### Round 12: fewer dots (2026-12-13)
+Caden sent two recordings of the sketcher: dots and dashed lines looked random, above all a blue dot up and to the left
+after a diagonal drawn down to the right. He likes that CadenCasa suggests more points and angles than TOTAL, "but I
+think it's overdoing it", and asked for a balance. The same walls were then drawn in TOTAL
+(`TOTAL-SKETCHER.md`, "Dots while drawing"). Approved by Caden ("Yes, trim them"):
+
+1. **Straight dots: only the next one each way**, counted from the end of the line (the waiting wall's end, else the
+   last corner). Before, every lined-up place showed, from both ends of the waiting wall. A slanted wall in the way
+   still counts as a stop. This is TOTAL's rule.
+2. **Slanted dots: only real things.** A 45° arrow with no number goes to the next corner exactly on its line (the start
+   counts) or to the drawn wall it meets. A place that is only level with a corner is no dot any more, so the lone dots
+   far from the drawing are gone. With nothing real on the line: "No red dot that way." TOTAL has no slanted dots.
+3. **Blue dot: only after a turn gentler than a square corner** (under 90°), which is what bay windows and octagons are
+   made of. After a sharper turn the repeat doubles back across the drawing. In the recording the corner turned 154°
+   and the dot landed 3.9' left of the first wall and 6.8' up.
+4. **Kept, though TOTAL has neither:** the angle written at every corner that isn't square, and the green dotted line
+   with the length back to the start.
+5. Still true: every jump lands on a dot that was showing, and real corners are always dots.
+
+Hand answers: `testOnlyTheNextDotEachWayShows` (the dots TOTAL showed, step by step), `testBlueDotOnlyAfterAGentleTurn`
+(60° turn: the dot is at (10, 17.32)), `testSlantedArrows` (20 right, 20 up, ↙ meets the start at 28.3').
 
 ## Still to get from Caden
 - Round 8: the real outside wall thicknesses used in the field.

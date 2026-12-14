@@ -142,6 +142,46 @@ final class SketchDrawingTests: XCTestCase {
         return b
     }
 
+    /// The same walls were drawn in TOTAL (2026-12-13) and these are the dots it showed at each step: the next lined-up
+    /// spot each way from the end of the line, and nothing else.
+    func testOnlyTheNextDotEachWayShows() {
+        let b = SketchBench()
+        func pale() -> [SketchPoint] { b.s.dots(end: b.s.waitingEnd).inLine }
+        b.wall(10, up); b.leg(5, right); b.leg(10, down); b.s.enter() // corners (0,0) (0,10) (5,0)
+        XCTAssertEqual(pale(), [SketchPoint(5, 10)], "straight up, level with the top corner")
+        b.s.arrow(up); b.leg(5, right) // one wall waiting, from (5,0) to (10,10)
+        XCTAssertEqual(b.end, [10, 10])
+        XCTAssertEqual(pale(), [SketchPoint(5, 10), SketchPoint(10, 0)], "from the end of the waiting wall only")
+        b.s.enter(); b.wall(3, down) // the end of the line is (10,7)
+        XCTAssertEqual(pale(), [SketchPoint(5, 7), SketchPoint(10, 0)], "not (0,7) as well: only the next one each way")
+        b.wall(2, right) // (12,7). To the left the next stop is the real corner (10,7), so nothing pale that way.
+        XCTAssertEqual(pale(), [SketchPoint(12, 10), SketchPoint(12, 0)])
+        // ↙ from (12,7) runs exactly into the corner (5,0): 7 · √2 = 9.9. ↖ runs into nothing.
+        b.s.arrow(225); XCTAssertEqual(b.end, [5, 0]); XCTAssertEqual(b.waiting, "9.9'")
+        b.s.press(.delete); b.s.arrow(135); XCTAssertNil(b.waiting)
+    }
+
+    /// The blue dot is for bay windows and octagons. After a sharp turn it would double back across the drawing.
+    func testBlueDotOnlyAfterAGentleTurn() {
+        func turned(_ degrees: Int) -> SketchBench {
+            let b = SketchBench()
+            b.wall(10, right); b.type(10); b.s.press(.angle); b.type(degrees); b.s.pickTurn(left: true); b.s.enter()
+            return b
+        }
+        // 60° left: the wall ends at (15, 8.66). Repeated it heads 120°: 15 − 5 = 10, 8.66 + 8.66 = 17.32
+        let d = turned(60).doc.repeatDot
+        near(d?.x ?? 0, 10); near(d?.y ?? 0, 17.32)
+        XCTAssertNotNil(turned(45).doc.repeatDot)
+        XCTAssertNil(turned(135).doc.repeatDot, "sharper than a square corner")
+        XCTAssertNil(turned(120).doc.repeatDot)
+        // Caden's recording: 10' up, then one wall 4.9' across and 10' down. That corner turns 154°.
+        let c = SketchBench()
+        c.wall(10, up); c.leg(4.9, right); c.leg(10, down); c.s.enter()
+        XCTAssertEqual(c.chain.count, 3)
+        XCTAssertNil(c.doc.repeatDot)
+        XCTAssertNil(c.s.offeredRepeat); XCTAssertEqual(c.s.hint, "", "no blue-dot hint either")
+    }
+
     func testDotJump() {
         let b = caden(); b.s.enter(); b.answer(.garage, "Garage"); b.start(0, 0); b.leg(10, 315); b.s.enter()
         b.s.arrow(up); XCTAssertEqual(b.end, [7.07, 0], "the top wall"); XCTAssertEqual(b.waiting, "7.1'")
@@ -163,18 +203,26 @@ final class SketchDrawingTests: XCTestCase {
             tries += 1
             XCTAssertTrue((d.corners + d.inLine).contains { SketchGeometry.dist($0, e) < 0.1 })
         }
-        XCTAssertGreaterThan(tries, 12)
+        XCTAssertGreaterThan(tries, 10)
     }
 
     func testSlantedArrows() {
         var b = caden(); b.s.enter(); b.answer(.garage, "Garage"); b.start(0, 0)
-        b.s.arrow(315); XCTAssertEqual(b.end, [15, -15]); XCTAssertEqual(b.waiting, "21.2'") // 15 · √2
-        b.s.arrow(315); XCTAssertEqual(b.end, [30, -30]); XCTAssertEqual(b.s.hint, "Meets the First Floor wall: enter closes it.")
+        // 30 · √2. No stop at (15, −15): that spot is only level with the garage corner, nothing is there.
+        b.s.arrow(315); XCTAssertEqual(b.end, [30, -30]); XCTAssertEqual(b.waiting, "42.4'")
+        XCTAssertEqual(b.s.hint, "Meets the First Floor wall: enter closes it.")
         b.s.enter(); near(b.last.size, 450) // 30 x 30 / 2
         b = SketchBench()
-        b.wall(20, right); b.s.arrow(45); XCTAssertNil(b.waiting); XCTAssertEqual(b.s.toast, "No red dot that way. Type a number to go further.")
-        b.wall(12, up); b.s.arrow(225); XCTAssertEqual(b.end, [8, 0])
-        b.leg(5, 45); XCTAssertEqual(b.end, [11.54, 3.54], "a number is still exact")
+        let none = "No red dot that way. Type a number to go further."
+        b.wall(20, right); b.s.arrow(45); XCTAssertNil(b.waiting); XCTAssertEqual(b.s.toast, none)
+        // ↙ from (20, 12) passes (8, 0) on the outline's own first wall. That closes nothing, so it is no dot.
+        b.wall(12, up); b.s.arrow(225); XCTAssertNil(b.waiting); XCTAssertEqual(b.s.toast, none)
+        b.leg(5, 45); XCTAssertEqual(b.end, [23.54, 15.54], "a number is still exact") // 20 + 5/√2, 12 + 5/√2
+        // ↙ from (20, 20) runs exactly into the start: 20 · √2 = 28.3, and the triangle is 20 x 20 / 2
+        b = SketchBench()
+        b.wall(20, right); b.wall(20, up); b.s.arrow(225)
+        XCTAssertEqual(b.end, [0, 0]); XCTAssertEqual(b.waiting, "28.3'"); XCTAssertEqual(b.s.hint, "Meets the start: enter closes it.")
+        b.s.enter(); near(b.last.size, 200)
         b = SketchBench(.sample)
         b.start(11, 45); b.s.arrow(up); b.s.arrow(up); XCTAssertEqual(b.end, [11, 51], "stops on the slanted bay wall")
     }
