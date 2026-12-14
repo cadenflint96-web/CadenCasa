@@ -288,6 +288,10 @@ final class LidarCamera: RoomCamera {
         Task {
             let built = await Task.detached { try? await RoomBuilder(options: []).capturedRoom(from: data) }.value
             let room = built.flatMap { RoomPieces($0).room }
+            if let built {
+                let pieces = RoomPieces(built)
+                jot("walls: \(pieces.walls.count), tops seen: \(pieces.walls.filter(\.topSeen).count), heights in ft: " + pieces.walls.map { String(format: "%.1f", $0.height) }.joined(separator: " "))
+            }
             if let built, let room {
                 hasRooms = true
                 let memory = memory
@@ -400,7 +404,8 @@ extension RoomPieces {
         let ground = r.walls.flatMap(\.corners).map(\.y).min() ?? 0
         self.init(walls: r.walls.map { s in
             let w = s.dimensions.x / 2, tops = s.corners.map { Double($0.y - ground) * Self.feet }, high = tops.max() ?? 0
-            return Wall(a: Self.plan(s.at([-w, 0, 0])), b: Self.plan(s.at([w, 0, 0])), height: high, lowest: tops.filter { $0 > 4 }.min(), isCurved: s.curve != nil)
+            return Wall(a: Self.plan(s.at([-w, 0, 0])), b: Self.plan(s.at([w, 0, 0])), height: high, lowest: tops.filter { $0 > 4 }.min(), isCurved: s.curve != nil,
+                        topSeen: s.completedEdges.contains(.top))
         })
         floor = (r.floors.max { $0.dimensions.x * $0.dimensions.y < $1.dimensions.x * $1.dimensions.y }).map { $0.corners.map(Self.plan) } ?? []
         saw = Set(r.objects.compactMap { o in

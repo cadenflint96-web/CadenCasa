@@ -35,6 +35,8 @@ public struct ScanCheck: Sendable {
     public var overlaps: [String] = []
     /// Rooms with a stretch of outline that was not measured, one line for each.
     public var unseen: [String] = []
+    /// Rooms whose ceiling was not scanned, in one sentence. Empty when every ceiling was.
+    public var noCeiling = ""
     /// What is still missing before it can go in the sketch.
     public var needs: [String] = []
     public var squareFeet: Double
@@ -92,6 +94,11 @@ public struct ScanCheck: Sendable {
             return (who.contains(ScannedRoom.noLabel) ? "Two rooms overlap" : "\(who[0]) and \(who[1]) overlap") + " by \(F.area(o.squareFeet)) sq ft"
         }
         unseen = scan.rooms.enumerated().compactMap { i, r in r.unseen.map { "\(name(i)): \(F.length($0)) without a wall" } }
+        let unchecked = scan.rooms.indices.filter { scan.rooms[$0].ceilingSeen == false && !scan.rooms[$0].isGarage }.map(beside)
+        if !unchecked.isEmpty {
+            let who = unchecked.count == scan.rooms.count && unchecked.count > 1 ? "any room" : unchecked.count == 1 ? unchecked[0] : unchecked.dropLast().joined(separator: ", ") + " and " + unchecked.last!
+            noCeiling = "Ceiling not scanned in \(who): the height was not checked there."
+        }
         squareFeet = shape.squareFeet(scan)
         squareFeetNote = (needs.isEmpty ? "" : "so far, ")
             + (scan.rooms.contains(where: \.isGarage) ? "without the garage" : scan.home == .condo ? "measured inside" : "walls included")

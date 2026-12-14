@@ -498,6 +498,44 @@ final class ScanSketchTests: XCTestCase {
         XCTAssertEqual(room([.bed]).labelChoices(all: true, own: ["Casita"], picked: "").suffix(2), ["Garage", "No label"])
     }
 
+    /// The bath of the made-up house was not scanned up to the ceiling: its walls end at 6.2 ft. Nothing is asked, it counts like
+    /// any room, and the check page says it in one line.
+    func testACeilingThatWasNotScannedAsksNothing() throws {
+        let b = SketchBench().scan(1, .condo).say("Closet or wall")
+        XCTAssertEqual(b.doc.scan!.rooms[4].ceilingSeen, false)
+        XCTAssertEqual([b.check.cards.count, b.check.needs.count], [0, 0])
+        XCTAssertEqual(b.check.noCeiling, "Ceiling not scanned in Bath 1: the height was not checked there.")
+        let size = b.checkArea
+        // had its top been seen, the same 6.2 ft would be a low ceiling and asked about; the area is the same either way
+        b.s.changeScan { $0.rooms[4].ceilingSeen = nil }
+        XCTAssertEqual(b.check.cards.map(\.title), ["Bath 1 has a 6.2' ceiling"])
+        XCTAssertEqual([b.check.noCeiling, b.checkArea], ["", size])
+        b.s.changeScan { $0.rooms[4].ceilingSeen = false }
+
+        // an app from before would take it for a low ceiling, so it must not open the file; the room comes back as it was
+        let job = Job(address: "1 A St", sketch: b.doc)
+        XCTAssertTrue(String(decoding: try JobFolder.data(of: job), as: UTF8.self).contains("\"format\" : 3"))
+        XCTAssertEqual(try JobFolder.job(from: JobFolder.data(of: job)).sketch?.scan?.rooms[4].ceilingSeen, false)
+
+        b.place()
+        XCTAssertEqual(b.doc.areas.filter { $0.finish == .nonstandard }.count, 0)
+        XCTAssertTrue(b.doc.labels.contains { $0.kind == "Full Bath" })
+        XCTAssertEqual(b.gla, size)
+        // once it is in the sketch nothing of the scan's rooms is kept, and the file is an ordinary one again
+        XCTAssertTrue(String(decoding: try JobFolder.data(of: Job(address: "1 A St", sketch: b.doc)), as: UTF8.self).contains("\"format\" : 1"))
+    }
+
+    /// One sentence, however many rooms. A garage is no living area, so its ceiling is nobody's question.
+    func testTheLineAboutCeilingsThatWereNotScanned() {
+        let b = SketchBench().scan(1, .condo).say("Closet or wall")
+        b.s.changeScan { $0.rooms[2].ceilingSeen = false }
+        XCTAssertEqual(b.check.noCeiling, "Ceiling not scanned in Bedroom 1 and Bath 1: the height was not checked there.")
+        b.s.changeScan { s in for i in s.rooms.indices { s.rooms[i].ceilingSeen = false } }
+        XCTAssertEqual(b.check.noCeiling, "Ceiling not scanned in any room: the height was not checked there.")
+        b.s.changeScan { s in for i in s.rooms.indices { s.rooms[i].ceilingSeen = nil }; s.rooms[0].kind = ScannedRoom.garage; s.rooms[0].ceilingSeen = false }
+        XCTAssertEqual(b.check.noCeiling, "")
+    }
+
     func testASlopedCeilingIsAsked() {
         let b = SketchBench().scan(1, .condo).say("Closet or wall")
         b.s.changeScan { $0.rooms[2].lowest = 5.2 }

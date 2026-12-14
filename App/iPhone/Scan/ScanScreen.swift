@@ -283,6 +283,7 @@ private struct CheckPage: View {
                         }
                         ForEach(check.cards) { card($0, check) }
                         answers(check)
+                        if !check.noCeiling.isEmpty { Text(check.noCeiling).type(12, .regular, Look.muted).padding(.horizontal, 4) }
                         Text("Tap a room to rename it, scan it again or remove it.").type(12, .regular, Look.muted).padding(.horizontal, 4)
                     }
                     .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 20)
