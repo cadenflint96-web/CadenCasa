@@ -89,14 +89,16 @@ public struct RoomPieces: Sendable, Equatable {
         return Self.isUsable(f) ? Self.counterclockwise(f) : nil
     }
 
-    /// The highest wall, and the lowest top when that is clearly lower. Only a wall whose top was seen can say that the ceiling
-    /// is low. `seen` is false when no wall's top was: then the height is only how far up the scanner looked.
+    /// The highest wall, and the lowest top when that is clearly lower, or when it is under 7 ft and the highest is not: a few
+    /// inches are the scanner's, but not when they decide whether the room counts. Only a wall whose top was seen can say that
+    /// the ceiling is low. `seen` is false when no wall's top was: then the height is only how far up the scanner looked.
     public var ceiling: (highest: Double, lowest: Double?, seen: Bool)? {
         let all = walls.filter { $0.height >= 4 && $0.length >= 1.5 }
         guard let high = all.map(\.height).max() else { return nil }
         let tops = all.filter(\.topSeen)
         let low = tops.map(\.lowest).filter { $0 >= 4 }.min() ?? high
-        return (ScanMath.fine(high), high - low > 0.5 ? ScanMath.fine(low) : nil, !tops.isEmpty)
+        let apart = high - low > 0.5 || ScanMath.isUnderSeven(low) && !ScanMath.isUnderSeven(high)
+        return (ScanMath.fine(high), apart ? ScanMath.fine(low) : nil, !tops.isEmpty)
     }
 
     /// Nil when there is not enough to make a room of.
@@ -154,12 +156,12 @@ extension ScannedRoom {
 
     /// "ceiling 8'", "ceiling 5.2' to 9'", "ceiling not scanned"
     public var ceilingText: String {
-        ceilingSeen == false ? "not scanned" : (lowest.map { SketchFormat.length(ScanMath.tenth($0)) + " to " } ?? "") + SketchFormat.length(ScanMath.tenth(ceiling))
+        ceilingSeen == false ? "not scanned" : (lowest.map { ScanMath.height($0) + " to " } ?? "") + ScanMath.height(ceiling)
     }
 
     /// Said on the room page when some of the ceiling is under 7 ft.
     public var lowNote: String {
-        !isLow ? "" : (lowest.map { "The ceiling comes down to \(SketchFormat.length(ScanMath.tenth($0)))" } ?? "The ceiling is \(SketchFormat.length(ScanMath.tenth(ceiling)))") + ", under 7′. You decide how it counts at the end."
+        !isLow ? "" : (lowest.map { "The ceiling comes down to \(ScanMath.height($0))" } ?? "The ceiling is \(ScanMath.height(ceiling))") + ", under 7′. You decide how it counts at the end."
     }
 
     /// Said on the room page when a part of the outline is not measured.

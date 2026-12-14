@@ -19,16 +19,16 @@ public enum LengthParser {
             var inchPart = s[s.index(after: apostrophe)...].trimmingCharacters(in: .whitespaces)
             if inchPart.hasSuffix("\"") { inchPart.removeLast() }
             inchPart = inchPart.trimmingCharacters(in: .whitespaces)
-            guard let ft = Double(feetPart), ft >= 0 else { return nil }
+            guard let ft = Double(feetPart), ft.isFinite, ft >= 0 else { return nil }
             if inchPart.isEmpty { return ft }
             guard let inches = Double(inchPart), inches >= 0, inches < 12 else { return nil }
             return ft + inches / 12
         }
         if s.hasSuffix("\"") {
-            guard let inches = Double(s.dropLast().trimmingCharacters(in: .whitespaces)), inches >= 0 else { return nil }
+            guard let inches = Double(s.dropLast().trimmingCharacters(in: .whitespaces)), inches.isFinite, inches >= 0 else { return nil }
             return inches / 12
         }
-        guard let ft = Double(s), ft >= 0 else { return nil }
+        guard let ft = Double(s), ft.isFinite, ft >= 0 else { return nil }
         return ft
     }
 

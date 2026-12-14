@@ -41,6 +41,14 @@ enum ScanMath {
 
     /// To a tenth of a foot, halves up, as everywhere on the sketch.
     static func tenth(_ v: Double) -> Double { G.round0(v * 10 + 1e-7) / 10 + 0 }
+    /// To a hundredth of a foot, an eighth of an inch.
+    static func hundredth(_ v: Double) -> Double { G.round0(v * 100 + 1e-7) / 100 + 0 }
+    /// 6.96 ft is under 7 ft, though it is 7.0 to a tenth. ANSI asks for 7 ft, not for about 7 ft.
+    static func isUnderSeven(_ v: Double) -> Bool { hundredth(v) < 7 }
+    /// A ceiling height in words: to a tenth, unless that would make a ceiling just under 7 ft read 7'.
+    static func height(_ v: Double) -> String {
+        isUnderSeven(v) && tenth(v) >= 7 ? SketchFormat.plain(hundredth(v)) + "'" : SketchFormat.length(tenth(v))
+    }
     /// Scanned positions are kept to a thousandth of a foot, so no two lines are ever "almost" the same.
     static func fine(_ v: Double) -> Double { G.round0(v * 1000) / 1000 + 0 }
 

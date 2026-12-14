@@ -1,4 +1,4 @@
-# Handoff (2026-12-13, after the audit, the UAD 3.6 answers, the scan map and the ceiling that was not scanned)
+# Handoff (2026-12-13, after the audit, the UAD 3.6 answers, the scan map, the ceiling that was not scanned and the safety fixes)
 
 ## Where we are against the build order (PROJECT_BRIEF.md §13)
 
@@ -27,7 +27,10 @@
 - **The shared folder has not been tried on two real devices**, and neither has editing the same job on both at once.
 - **Rules for saving** (rewritten in the audit, tested in `JobFolderTests` and `JobLibraryTests`):
   - Nothing is ever written over that this device hasn't seen. A file that changed elsewhere, can't be read or was put aside by
-    iCloud becomes a job of its own, with the device and date in its name.
+    iCloud becomes a job of its own, in a file with the street and the next free number ("5 Elm St 2").
+  - Looking at the file and writing it is one turn at the file (`JobFolder.save`), and a new job's name is claimed in that turn.
+    Eight saves at the same moment keep eight versions. Tried in a real iCloud Drive folder on this Mac, not on the iPhone.
+  - A job that can't be deleted stays in the list, and its last changes are saved or kept on the device like any other.
   - Work done while the folder is being read wins over what was read (`JobFolder+Merge`). A file that can't be read is not a deleted one.
   - "Change folder" only counts once every job has arrived. The files left behind on the device go to a "Moved" folder next to them.
   - A picked folder that is away (iCloud signed out, disk not connected) is never made anew. The app says so, keeps new jobs on the
@@ -65,7 +68,10 @@
 - Bundle ID `com.cadenflint.cadencasa`, document type `com.cadenflint.cadencasa.job`, iOS 17 / macOS 14 minimum, iPhone only on iOS, portrait only.
 
 ## What was checked (2026-12-13)
-- `swift test`: 257 tests pass (125 core, 117 sketch, 15 for the app's job list). Mac and iPhone builds succeed.
+- `swift test`: 273 tests pass (139 core, 118 sketch, 16 for the app's job list). Mac and iPhone builds succeed.
+- **The safety fixes** each have a test that fails on the code before them: the shared wall (282, not 276), the two garages,
+  the ceiling at 6.96 ft, the damaged job files, the eight saves at once, the delete that fails, finding the place (`PlaceCheck`)
+  and the net's limit. The camera's own part of them only compiles here: see Not checked.
 - **The ceiling that was not scanned**, in the simulator: the made-up house's bath has walls that end at 6.2 ft with no top seen.
   Its page says "ceiling not scanned" without the amber note, and the check page asks nothing about it and has the grey line.
 - **The question about a missed room**, on 500 made-up houses: all 4,847 edge rooms with rooms on three sides are asked about when left out, and complete houses get no question, also with fronts that step back up to 3 ft.
@@ -89,6 +95,11 @@
 - The two files from the first version that were on the Mac open correctly (read only).
 
 ## Not checked
+- **The camera's new limits, on a real iPhone** (`LidarCamera`; none of it runs in the simulator). Finding the place gives up
+  after 25 s ("The iPhone didn't find its place again."), a room that isn't worked out after 30 s is given up ("Working out this
+  room took too long…"), an interrupted scan waits for the scanner's last word before the next room starts, and a hot phone
+  weaves the net more slowly. What to look for: after a break, pointing at the last room still picks the scan up; "Finish room"
+  still gives the room within a few seconds; nothing says "took too long" on an ordinary room. `net.txt` notes each of these.
 - **Whether Apple's scanner reports wall tops the way the ceiling rule expects, on a real iPhone.** Scan one room up to the ceiling
   and one without looking up. The first should show its height, the second "ceiling not scanned". `net.txt` in the scan's folder
   now has a line per room: walls, how many tops were seen, and every wall's height. If a room that was scanned to the ceiling
@@ -120,23 +131,28 @@
 
 ## Casa Grid (compared 2026-12-13)
 `/Users/cadenflint/CadenCasaGrid` is a copy of this project from just after PR #22, built on separately (branch `codex/grid-scanner`,
-app "Casa Grid", `com.cadenflint.cadencasa.grid`, no GitHub remote). Caden prefers this app's scan screen. Proposed and not yet
-agreed: keep this app as the one app and bring over what it lacks.
+app "Casa Grid", `com.cadenflint.cadencasa.grid`, no GitHub remote). Caden prefers this app's scan screen. Caden said yes to
+bringing its safety fixes over (below). Whether Casa Grid is then retired, and its tape-check tools, are still his to decide.
 - **Never open one job in both apps.** Each drops the other's saved parts when it saves (Grid: tape checks, original room outlines,
   return checks, scan warnings; here: declarations, the format number, the room waiting for a label), and Grid counts a detached
   finished building as GLA.
-- **Faults Grid fixed that tests confirmed here** (scratch copies, nothing changed yet):
-  - Townhome: a shared-wall mark matches the whole line, not one wall. Two 10 × 10 rooms with 12″ walls give 276 where 282 is right,
-    and two walls on one line can't be set apart (`ScanShape` and `Sketcher+Scan`).
-  - A scan of two or more separate garages and nothing else is not placed, without a word (`SketchDoc+Scan`, `main`).
-  - A ceiling of 6.95 to 6.99 ft shows as 7′ and asks nothing.
-  - "No wall behind this side" is lost once the scan is placed, so it never reaches the report.
-  - A job file with an area ID of `Int.max` stops the app at every start; duplicate IDs and a missing floor are accepted (`SketchDoc` decoding).
-  - A delete that fails leaves the job looking saved (`JobLibrary`).
-  - `JobFolder.save` reads and writes in two steps, so two writers at the same moment on one Mac can lose one version.
-  - Scanning: no time limit while finding the place again or while a room is worked out, a late answer from a stopped scan can be
-    taken for the new one, a world map that can't be saved says nothing, no reaction to heat, and the net's memory has no limit.
-    The scan goes on to the next room when the save failed (the rescue copy is kept).
+- **Faults Grid had fixed, now fixed here too** (2026-12-13, each with a test):
+  - Townhome: a shared-wall mark is for the one wall its spot lies on (`ScanShape.marks`), not for every wall on that line.
+  - A scan of nothing but separate garages is placed.
+  - A ceiling is held against 7 ft to a hundredth of a foot, not a tenth: 6.96 ft asks, and the pages say "6.96'". Wall tops
+    that read on both sides of 7 ft (6.8 and 7.2) ask too; before, the 6.8 was taken for the scanner's wobble.
+  - A job file with a number twice, an area or label on a level that isn't there, or a number near `Int.max` is refused
+    (`SketchDoc` decoding) and shows as a file that can't be read. Before, `Int.max` stopped the app at every start.
+  - Saving and deleting: see "Where jobs are kept".
+  - Scanning: time limits for finding the place and for working out a room, late answers are left out, a hot phone weaves the
+    net more slowly, the net keeps 4,096 blocks at most, and a place that can't be saved is noted in `net.txt`.
+  - "inf" is not a length.
+- **Looked at and left:**
+  - The scan goes on to the next room when a save fails. The room is in the job, a copy is kept on the iPhone, the alert says
+    so and the save is tried again every 15 s. Stopping the scan in the middle of a house would be worse.
+  - "No wall behind this side" is still not carried into the sketch once the scan is placed. Where it would show is a question
+    for the page design.
+  - A place that can't be saved is not said on the screen. The place saved after an earlier room still works.
 - **Only in Grid, and Caden's to decide:** saved tape checks against the original inside outline, Mark position / Check return,
   a whole-unit room total, simulator tests of the scan screens. Its hide-net button, distance shading and "move closer" are not wanted.
 - **Field tests waiting in Grid's HANDOFF.md:** a closed mirrored closet door left a 2.9 ft gap in the walls and the room came out

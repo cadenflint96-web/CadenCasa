@@ -553,6 +553,9 @@ Caden: "If I don't scan an area floor to ceiling, it always assumes the ceiling 
   there." With several rooms they are all named, and "in any room" when it is every one. A garage is never named.
 - A room where some tops were seen takes its ceiling from those walls only. A ceiling that was seen and is under 7 ft asks as before.
 
+- **A ceiling just under 7 ft** (2026-12-13) says its height to a hundredth, so the question doesn't read "has a 7' ceiling":
+  "Bedroom 1 has a 6.96' ceiling", and "ceiling 6.96'" on the room's page. Every other height stays to a tenth.
+
 ## Still to get from Caden
 - Round 8: the real outside wall thicknesses used in the field.
 - Finished sketch pages as they appear in a report (TOTAL, Aivre, TrueTracts) for the PDF page design.

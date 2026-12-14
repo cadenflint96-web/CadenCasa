@@ -138,10 +138,7 @@ extension Sketcher {
     public mutating func toggleShared(_ wall: ScanShape.Wall, _ shape: ScanShape) {
         changeScan { s in
             let now = shape.sharedWall(wall)
-            let rest = s.shared.filter { k in
-                let along = k.outX * now.outX + k.outY * now.outY > 0.99
-                return !(along && abs((k.spot.x - now.spot.x) * now.outX + (k.spot.y - now.spot.y) * now.outY) < 0.5)
-            }
+            let rest = s.shared.filter { !ScanShape.marks($0, a: wall.a, b: wall.b, out: wall.out, turn: shape.turn) }
             s.shared = rest.count < s.shared.count ? rest : rest + [now]
         }
     }

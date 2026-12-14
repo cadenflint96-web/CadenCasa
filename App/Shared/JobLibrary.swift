@@ -156,16 +156,22 @@ final class JobLibrary {
     /// To the Trash.
     func delete(_ id: UUID) {
         guard let i = jobs.firstIndex(where: { $0.id == id }) else { return }
-        unsaved.remove(id)
-        rescued.remove(id)
         if openID == id { openID = nil; sketch = nil }
         do {
             try folder.trash(jobs[i])
+            // only now is there nothing left of it that has to be saved
+            unsaved.remove(id)
+            rescued.remove(id)
             rescue.drop(id)
             if let f = jobs[i].url { gone.insert(f) }
             forget(i)
         } catch {
-            problem = "“\(jobs[i].job.street)” couldn’t be deleted: \(error.localizedDescription)"
+            // It is still in the list, so what was typed last still has to get into its file, or be kept on this device and
+            // tried again. Without that it would look saved while the file has the older version.
+            let said = "“\(jobs[i].job.street)” couldn’t be deleted: \(error.localizedDescription)"
+            problem = nil
+            save()
+            problem = [said, problem].compactMap { $0 }.joined(separator: "\n\n")
         }
     }
 

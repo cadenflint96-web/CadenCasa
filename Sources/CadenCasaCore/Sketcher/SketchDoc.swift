@@ -237,8 +237,15 @@ public struct SketchDoc: Codable, Hashable, Sendable {
         scan = try c.decodeIfPresent(LevelScan.self, forKey: .scan)
         home = try c.decodeIfPresent(HomeKind.self, forKey: .home)
         wall = try c.decodeIfPresent(Double.self, forKey: .wall)
-        let top = (areas.map(\.id) + labels.map(\.id)).max() ?? 0
-        nextID = max(try c.decodeIfPresent(Int.self, forKey: .nextID) ?? 100, top + 1)
+        // Two areas with one number, or an area on a floor that isn't there, would let the totals and the page disagree without
+        // a word. And a number near the largest there is would stop the app the moment the next one is counted up.
+        let floors = Set(layers.map(\.id)), ids = areas.map(\.id) + labels.map(\.id), top = ids.max() ?? 0
+        let next = try c.decodeIfPresent(Int.self, forKey: .nextID) ?? 100
+        guard floors.count == layers.count, Set(ids).count == ids.count, top < Int.max / 2, next < Int.max / 2,
+              areas.allSatisfy({ floors.contains($0.layer) }), labels.allSatisfy({ floors.contains($0.layer) }) else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "The sketch has a number twice, a number too large or an area on a level that isn't there."))
+        }
+        nextID = max(next, top + 1)
         layerIndex = min(max(try c.decodeIfPresent(Int.self, forKey: .layerIndex) ?? 0, 0), layers.count - 1)
     }
 

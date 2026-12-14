@@ -113,6 +113,44 @@ final class ScanShapeTests: XCTestCase {
             }
         }
     }
+
+    private func room(_ y: Double, kind: String = "Bedroom", turn: Double = 0) -> ScannedRoom {
+        ScannedRoom(outline: [P(0, y), P(10, y), P(10, y + 10), P(0, y + 10)].map { ScanSquare.turned($0, turn) }, ceiling: 8, kind: kind)
+    }
+
+    // Two 10 × 10 rooms that don't touch, with 12 in walls, their left walls on one line. Only the wall that was marked is
+    // shared: 11.5 × 12 + 12 × 12 = 282. Both: 2 × 138 = 276. And the mark comes off the wall it was put on, not off the other.
+    func testASharedWallIsOneWallNotEveryWallOnItsLine() throws {
+        for angle in [0.0, 27] {
+            var s = Sketcher(doc: SketchDoc())
+            s.doc.scan = LevelScan(level: 1, home: .townhome, wall: 12, rooms: [room(0, turn: angle), room(20, turn: angle)])
+            let shape = try XCTUnwrap(ScanShape(s.doc.scan!))
+            let walls = shape.parts.compactMap { $0.walls.first { $0.out.x < -0.99 } }
+            XCTAssertEqual(walls.count, 2)
+            guard walls.count == 2 else { return }
+            XCTAssertEqual(shape.squareFeet, 288, accuracy: 1e-6)
+            s.toggleShared(walls[0], shape)
+            XCTAssertEqual(ScanShape(s.doc.scan!)!.squareFeet, 282, accuracy: 1e-6, "\(angle)")
+            XCTAssertEqual(ScanShape(s.doc.scan!)!.parts.map { $0.walls.filter { $0.added == .half }.count }, [1, 0])
+            s.toggleShared(walls[1], shape)
+            XCTAssertEqual(ScanShape(s.doc.scan!)!.squareFeet, 276, accuracy: 1e-6, "\(angle)")
+            s.toggleShared(walls[0], shape)
+            XCTAssertEqual(s.doc.scan?.shared, [shape.sharedWall(walls[1])])
+            XCTAssertEqual(ScanShape(s.doc.scan!)!.squareFeet, 282, accuracy: 1e-6, "\(angle)")
+        }
+    }
+
+    // Two garages that stand apart, scanned with nothing else: both go in the sketch, 2 × 12 × 12 = 288 sq ft, none of it GLA.
+    func testTwoGaragesAndNothingElseArePlaced() throws {
+        var s = Sketcher(doc: SketchDoc())
+        s.doc.scan = LevelScan(level: 1, home: .detached, wall: 12, rooms: [room(0, kind: ScannedRoom.garage), room(20, kind: ScannedRoom.garage)])
+        s.placeScan()
+        XCTAssertNil(s.doc.scan)
+        XCTAssertEqual(s.doc.areas.map(\.scope), [.garage, .garage])
+        XCTAssertEqual(s.doc.areas.map { abs(SketchGeometry.signedArea($0.points)) }, [144, 144])
+        XCTAssertEqual(s.selectedArea, s.doc.areas.first?.id)
+        XCTAssertNil(s.question)
+    }
 }
 
 /// Rooms that are not neat rectangles, and scans that are not neat either.

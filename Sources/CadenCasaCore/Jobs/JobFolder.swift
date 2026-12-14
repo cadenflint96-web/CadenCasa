@@ -162,23 +162,37 @@ public struct JobFolder: Sendable {
         var data = try Self.data(of: new.job)
         // another device gave it the name of the street: it is still the same job
         if let file = new.url, !Self.exists(file), let moved = find(new.id) { new.url = moved }
-        if let file = new.url, Self.exists(file) {
-            if data == new.seen { e.url = file; return .saved }
-            let now = try? Self.coordinated(reading: file) { try Data(contentsOf: $0) }
-            if now == nil || now != new.seen && now != data {
-                outcome = now == nil ? .keptApart : .keptBoth
-                new.url = nil
-                new.job.id = UUID()
-                data = try Self.data(of: new.job)
+        if let file = new.url, Self.exists(file), data == new.seen { e.url = file; return .saved }
+        while true {
+            let own = new.url != nil, file = new.url ?? free(name: new.job.street)
+            // Looking at the file and writing it is one turn, and nobody else gets theirs in between. With a look first and the
+            // writing after it, two that save at the same moment both find the file as they last saw it, or both find the same
+            // name free, and the second one's job takes the place of the first one's.
+            let found: Outcome? = try Self.coordinated(writing: file) { f, read in
+                if Self.exists(f) {
+                    // a new job only gets a name nobody has: this one was taken in the meantime
+                    guard own else { return nil }
+                    guard let now = read() else { return .keptApart }
+                    if now != new.seen, now != data { return .keptBoth }
+                }
+                try data.write(to: f, options: .atomic)
+                return .saved
             }
+            if found == .saved {
+                new.url = file
+                new.seen = data
+                new.changed = Date()
+                e = new
+                return outcome
+            }
+            // The name was taken: the next one. Its file was changed elsewhere or can't be read: theirs stays, and this version
+            // becomes a job of its own in a new file.
+            guard let found else { continue }
+            outcome = found
+            new.url = nil
+            new.job.id = UUID()
+            data = try Self.data(of: new.job)
         }
-        let file = new.url ?? free(name: new.job.street)
-        try Self.coordinated(writing: file) { try data.write(to: $0, options: .atomic) }
-        new.url = file
-        new.seen = data
-        new.changed = Date()
-        e = new
-        return outcome
     }
 
     /// The file this job is in, by what is written in it.
@@ -260,11 +274,24 @@ public struct JobFolder: Sendable {
         return try result!.get()
     }
 
-    private static func coordinated(writing f: URL, _ body: (URL) throws -> Void) throws {
-        var failed: NSError?, result: Result<Void, Error>?
-        NSFileCoordinator().coordinate(writingItemAt: f, options: .forReplacing, error: &failed) { u in result = Result { try body(u) } }
+    /// One turn at a file, for looking at it and writing it. Whoever else wants to write it waits until this is done.
+    /// - body: gets the file, and a way to read what is in it right now (nil when it can't be read).
+    private static func coordinated<T>(writing f: URL, _ body: (URL, () -> Data?) throws -> T) throws -> T {
+        var failed: NSError?, result: Result<T, Error>?
+        let c = NSFileCoordinator()
+        c.coordinate(writingItemAt: f, options: .forReplacing, error: &failed) { u in
+            result = Result {
+                try body(u) {
+                    // asked through the same coordinator, so it doesn't wait for its own turn, and iCloud still fetches the file first
+                    var now: Data?
+                    c.coordinate(readingItemAt: u, options: [], error: nil) { now = try? Data(contentsOf: $0) }
+                    // should that way of asking ever be refused: the turn is ours, so the file can be read as it is
+                    return now ?? (try? Data(contentsOf: u))
+                }
+            }
+        }
         if let failed { throw failed }
-        try result!.get()
+        return try result!.get()
     }
 
     private static func moved(_ f: URL, _ to: URL) throws {

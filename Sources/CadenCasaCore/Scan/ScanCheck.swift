@@ -70,7 +70,7 @@ public struct ScanCheck: Sendable {
         }
         for (i, r) in scan.rooms.enumerated() where r.asksAboutCeiling && r.low == nil {
             let flat = r.lowest == nil || ScanMath.tenth(r.lowest!) == ScanMath.tenth(r.ceiling)
-            cards.append(Card(title: flat ? "\(name(i)) has a \(F.length(r.ceiling)) ceiling" : "\(name(i)) has a ceiling from \(F.length(r.lowest!)) to \(F.length(r.ceiling))",
+            cards.append(Card(title: flat ? "\(name(i)) has a \(ScanMath.height(r.lowest ?? r.ceiling)) ceiling" : "\(name(i)) has a ceiling from \(ScanMath.height(r.lowest!)) to \(ScanMath.height(r.ceiling))",
                               detail: flat ? "Finished area needs 7′. A beam, a duct or a half wall can also read low."
                                   : "Finished area needs 7′, and a sloped ceiling has its own rule. A beam, a duct or a half wall can also read low.",
                               picks: [("Nonstandard", .ceiling(room: i, .nonstandard)), ("Count it as finished", .ceiling(room: i, .finished))]))
@@ -83,7 +83,7 @@ public struct ScanCheck: Sendable {
 
         said = shape.answered.map { Said(title: $0.answer.said, undo: .takeBack(answer: $0.number)) }
         for (i, r) in scan.rooms.enumerated() where r.asksAboutCeiling {
-            if let low = r.low { said.append(Said(title: "\(name(i)), \(F.length(r.lowest ?? r.ceiling)) ceiling: \(low.rawValue)", undo: .takeBackCeiling(room: i))) }
+            if let low = r.low { said.append(Said(title: "\(name(i)), \(ScanMath.height(r.lowest ?? r.ceiling)) ceiling: \(low.rawValue)", undo: .takeBackCeiling(room: i))) }
         }
         apart = shape.parts.dropFirst().map { p in
             let who = p.rooms.map(name)
