@@ -285,7 +285,8 @@ public struct JobFolder: Sendable {
                     // asked through the same coordinator, so it doesn't wait for its own turn, and iCloud still fetches the file first
                     var now: Data?
                     c.coordinate(readingItemAt: u, options: [], error: nil) { now = try? Data(contentsOf: $0) }
-                    return now
+                    // should that way of asking ever be refused: the turn is ours, so the file can be read as it is
+                    return now ?? (try? Data(contentsOf: u))
                 }
             }
         }
