@@ -115,7 +115,7 @@
 - A jog shorter than 0.3 ft counts in the area but prints no number.
 - The Mac does not take feet and inches (12'6 is refused with a hint to type 12.5).
 - `ScanMemory` forgets the place of a scan after 60 days, also for one that isn't finished.
-- No app icon. No CI on GitHub.
+- No CI on GitHub.
 - Homebrew is at `/opt/homebrew/bin`; Claude's shell does not load `~/.zprofile`.
 
 ## Casa Grid (compared 2026-12-13)
