@@ -133,8 +133,8 @@
 Casa Grid was a copy of this project from just after PR #22, built on separately at `/Users/cadenflint/CadenCasaGrid` (branch
 `codex/grid-scanner`, app "Casa Grid", `com.cadenflint.cadencasa.grid`). Caden prefers this app's scan screen and had its
 safety fixes brought over (below). **Caden had the folder deleted on 2026-12-13** ("Just delete it"), without a backup: it was
-never on GitHub. It was moved to the Mac's Trash, so it is gone for good once the Trash is emptied. The "Casa Grid" app may
-still be on Caden's iPhone; removing it also removes any jobs saved only inside it.
+never on GitHub. It was moved to the Mac's Trash, so it is gone for good once the Trash is emptied. The "Casa Grid" app was
+removed from Caden's iPhone the same day, at Caden's word, with any jobs saved only inside it.
 - **Never open one job in both apps.** Each drops the other's saved parts when it saves (Grid: tape checks, original room outlines,
   return checks, scan warnings; here: declarations, the format number, the room waiting for a label), and Grid counts a detached
   finished building as GLA.
